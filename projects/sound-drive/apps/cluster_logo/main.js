@@ -7,6 +7,7 @@ const { menuLanguage } = require('./kit/menu-language');
 const { watchRetry } = require('./kit/watch-retry');
 const { ClusterRender } = require('./cluster_render_client');
 const { plan, draw } = require('./badge');
+const { drawOverlay, overlayPadding } = require('./badge-overlay');
 
 const PANEL = { w: 1920, h: 720, x: 960, y: 83 };
 const SIZES = [14, 18, 22, 26, 30, 34, 38, 44, 50, 56];
@@ -32,12 +33,14 @@ function catalog(spec) {
 
 function selectedLogo(settings, models) {
     const value = settings.get('logo');
-    return models.has(value) ? value : 'M';
+    if (models.has(value)) return value;
+    const base = typeof value === 'string' ? value.replace(/ (?:Competition|CSL?|GTS|CRT|50e|Label(?: Red)?)$/, '') : '';
+    return models.has(base) ? base : 'M';
 }
 
 function background({ app, settings, signals, log, spec }) {
     const models = new Set([].concat(...catalog(spec).map(item => item[3].slice(1))));
-    let ready = false, client, layer, art, lastLogo, stopped = false;
+    let ready = false, client, layer, art, master, overlay, lastLogo, stopped = false;
     const demo = displayPreview(signals, log, () => ready && !stopped, refresh);
 
     function close() {
@@ -60,26 +63,31 @@ function background({ app, settings, signals, log, spec }) {
         const logo = selectedLogo(settings, models);
         if (lastLogo !== logo) {
             art = plan(logo);
+            master = draw(art);
+            overlay = null;
             lastLogo = logo;
         }
-        const rect = placement(settings, art);
-        if (layer && layer.logo !== logo) {
+        const { x, y, w, h } = placement(settings, art);
+        const pad = overlayPadding(h);
+        const rect = { x: x - pad, y: y - pad, w: w + 2 * pad, h: h + 2 * pad };
+        if (layer && (layer.logo !== logo || layer.rect.h !== rect.h)) {
             client.drop(layer.ref);
             layer = null;
         }
         if (!layer) {
+            if (!overlay || overlay.h !== rect.h) overlay = drawOverlay(master, w, h);
             const ref = client.image(Object.assign({
-                target: 'panel', klass: 'overlay', z: 12, iw: art.iw, ih: art.ih,
+                target: 'panel', klass: 'overlay', z: 12, iw: overlay.w, ih: overlay.h,
                 sampling: 'bilinear', contend: 0, yield: 1,
             }, rect));
             if (!ref) return;
-            const { d } = draw(art);
+            const { d } = overlay;
             if (client.pixels(ref, null, Buffer.from(d.buffer, d.byteOffset, d.byteLength))) {
                 layer = { ref, logo, rect };
             } else {
                 client.drop(ref);
             }
-        } else if (['x', 'y', 'w', 'h'].some(key => layer.rect[key] !== rect[key])) {
+        } else if (layer.rect.x !== rect.x || layer.rect.y !== rect.y) {
             client.set(layer.ref, rect);
             layer.rect = rect;
         }

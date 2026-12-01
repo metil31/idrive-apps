@@ -5,7 +5,7 @@ const { Canvas, ramp } = require('./kit/canvas');
 // Each path is an original outline in an 82-unit cap-height grid.
 // Additional contours cut the open counters out of digits and letters.
 const GLYPHS = {
-    M: [146, '0,82 48,3 52,0 86,0 89,3 88,30 108,4 113,0 142,0 146,4 146,79 143,82 114,82 111,79 111,44 91,79 87,82 59,82 55,79 55,44 33,79 29,82'],
+    M: [128, '0,82 48,0 81,0 81,31 99,0 128,0 128,82 98,82 98,53 81,82 53,82 53,52 35,82'],
     H: [120, '0,4 4,0 31,0 34,3 34,28 37,31 83,31 86,28 86,3 89,0 116,0 120,4 120,78 116,82 89,82 86,79 86,55 83,52 37,52 34,55 34,79 31,82 4,82 0,78'],
     T: [120, '0,4 4,0 116,0 120,4 120,20 116,24 78,24 75,27 75,78 71,82 45,82 41,78 41,27 38,24 4,24 0,20'],
     X: [155, '29,0 70,0 88,19 115,0 155,0 108,38 136,82 95,82 78,55 44,82 0,82 57,38'],
@@ -19,7 +19,7 @@ const GLYPHS = {
     0: [114, '0,7 8,3 31,0 82,0 105,3 114,7 114,75 105,79 82,82 31,82 8,79 0,75', '36,21 56,19 77,21 77,61 56,63 36,61'],
     1: [66, '0,9 30,0 66,0 66,82 31,82 31,24 0,31'],
     2: [115, '7,0 101,0 115,6 115,34 103,43 37,60 115,60 115,82 0,82 0,52 13,44 80,25 80,20 0,20'],
-    3: [134, '26,4 54,0 108,0 128,3 134,8 122,33 111,39 122,44 110,70 100,78 76,82 0,79 10,59 72,63 81,60 87,48 42,48 50,32 91,32 97,20 20,22'],
+    3: [115, '3,0 92,0 108,4 115,12 115,30 108,39 115,47 115,69 108,77 92,82 0,82 0,62 76,62 81,58 81,52 76,48 30,48 30,32 76,32 81,28 81,24 76,20 3,20'],
     4: [113, '57,0 99,0 45,44 78,44 78,29 113,29 113,82 78,82 78,65 0,65 0,42'],
     5: [114, '8,0 114,0 114,20 41,20 37,34 97,34 114,43 114,71 98,82 0,82 0,62 77,62 77,50 0,50'],
     6: [114, '16,0 110,0 110,20 40,20 34,25 34,34 94,34 114,43 114,73 97,82 20,82 0,74 0,13', '34,51 80,51 80,64 34,64'],
@@ -28,11 +28,11 @@ const GLYPHS = {
     9: [114, '17,0 94,0 114,9 114,69 99,82 4,82 4,62 72,62 80,57 80,49 17,49 0,40 0,9', '34,17 80,17 80,32 34,32'],
 };
 const STRIPES = [
-    [0, 37, ['#2182ac', '#43acd4', '#65c9ed', '#36a9dc', '#1692d1', '#0c84c7', '#0d7fb9']],
-    [37, 37, ['#133d69', '#235989', '#467eac', '#225c90', '#174577', '#103866', '#14385c']],
-    [74, 32, ['#aa2333', '#df3348', '#f2606b', '#e3384b', '#c7253b', '#b51d30', '#aa1b2c']],
+    [0, 32, ['#559cce', '#78bafb', '#4399e8', '#277cbe', '#22659f']],
+    [32, 33, ['#344f83', '#5a76ad', '#324f94', '#263c77', '#203460']],
+    [65, 33, ['#c72f40', '#f4737d', '#de3549', '#ba2339', '#9d1c30']],
 ];
-const SILVER = ['#aaa8a6', '#b7b6b4', '#d9d8d6', '#e4e2e0', '#c2c0be', '#aaa8a7', '#999796', '#aaa7a5', '#a4a2a0'];
+const SILVER = ['#afb0b2', '#c5c6c8', '#e7e8ea', '#ececed', '#c4c5c8', '#a8aaae', '#b6b7ba', '#a5a7aa'];
 const HEIGHT = 88;
 const MAX_SCALE = 4;
 const MAX_TEXTURE_WIDTH = 1920;
@@ -58,13 +58,13 @@ function plan(label) {
         if (char === 'M') {
             for (const [offset, width, colors] of STRIPES) {
                 shapes.push({ x: x + offset, colors,
-                    paths: ['0,82 50,0 ' + (50 + width) + ',0 ' + width + ',82'] });
+                    paths: ['0,82 48,0 ' + (48 + width) + ',0 ' + width + ',82'] });
             }
-            x += 107;
+            x += 98;
         }
         const [width, ...paths] = GLYPHS[char];
         shapes.push({ x, paths, colors: SILVER });
-        x += width + (mht ? 12 : 13);
+        x += width + (mht ? 12 : char === 'X' && main.startsWith('X3') ? 19 : 13);
     }
     if (mht) {
         const iw = Math.round((x - 9) * MHT_SCALE) + 56 - MHT_INSET;
@@ -93,17 +93,25 @@ function paintShape(pixels, width, shape, scale) {
         }
         edges.sort((a, b) => a - b);
         const color = ramp(shape.colors, py / 82);
-        const brush = shape.colors === SILVER ? Math.cos(py * 1.42) * 0.7 : 0;
+        const brush = shape.colors === SILVER ? Math.cos(py * 1.42) * 0.2 : 0;
+        // Shade the inside edges of the silver face using badge-space height.
+        const topFade = Math.max(0, Math.min(1, (20 - py) / 16));
+        const bottomFade = Math.max(0, Math.min(1, (23 - Math.abs(82 - py)) / 18));
+        const topShade = 58 * topFade ** 2 * (3 - 2 * topFade);
+        const bottomShade = 65 * bottomFade ** 2 * (3 - 2 * bottomFade);
+        const faceShade = shape.colors === SILVER ? topShade + bottomShade : 0;
+        const reflectionDistance = Math.min(1, Math.abs(py - 35) / 17);
+        const reflection = shape.colors === SILVER ? 13 * (1 + Math.cos(Math.PI * reflectionDistance)) : 0;
         for (let index = 0; index < edges.length; index += 2) {
             const left = edges[index], right = edges[index + 1];
             for (let column = Math.floor(left); column < Math.ceil(right); column++) {
                 const coverage = Math.min(column + 1, right) - Math.max(column, left);
                 const dest = ((row + Math.round(3 * scale)) * width + column) * 4;
-                const edge = shape.colors === SILVER && py < 39 ? Math.max(0, 1 - (column + 0.5 - left) / (1.8 * scale)) * 10 : 0;
+                const edge = shape.colors === SILVER && py < 39 ? Math.max(0, 1 - (column + 0.5 - left) / (1.8 * scale)) * 3 : 0;
                 const existing = pixels[dest + 3] / 255;
                 const alpha = Math.min(1, existing + coverage);
                 for (let channel = 0; channel < 3; channel++) {
-                    pixels[dest + channel] = Math.round((pixels[dest + channel] * existing + (color[channel] + brush + edge) * coverage) / (existing + coverage));
+                    pixels[dest + channel] = Math.round((pixels[dest + channel] * existing + Math.min(255, color[channel] + brush + edge - faceShade + reflection) * coverage) / (existing + coverage));
                 }
                 pixels[dest + 3] = Math.round(255 * alpha);
             }

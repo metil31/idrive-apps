@@ -31,6 +31,7 @@ Renderer.clients = [];
 const original = Module._load;
 let implementation;
 let badge;
+let overlay;
 try {
     Module._load = function (request, parent, isMain) {
         if (parent && path.dirname(parent.filename) === appDir) {
@@ -42,12 +43,19 @@ try {
     };
     require(path.join(appDir, 'main'));
     badge = require(path.join(appDir, 'badge'));
+    overlay = require(path.join(appDir, 'badge-overlay'));
 } finally {
     Module._load = original;
 }
 
 const models = [].concat(...spec.screens[0].items.filter(row => row[1].startsWith('CL_MODEL')).map(row => row[3].slice(1)));
 assert.strictEqual(models.length, new Set(models).size);
+assert.strictEqual(models.length, 73);
+for (const removed of ['M3 CRT', 'XM 50e', 'XM Label', 'XM Label Red']) assert(!models.includes(removed));
+assert(!models.some(name => / (?:CS|CSL|Competition|GTS)$/.test(name)));
+for (const [, id, , labels] of spec.screens[0].items.filter(row => row[1].startsWith('CL_MODEL'))) {
+    assert.deepStrictEqual(spec.config.menuRomanian[id][1].slice(1), labels.slice(1));
+}
 for (const model of ['M', 'M40i', 'X3 M', 'M40e', 'Mișu', 'M50', 'M60']) assert(models.includes(model));
 for (const model of models) {
     const art = badge.plan(model);
@@ -61,6 +69,15 @@ const misu = badge.draw(badge.plan('Mișu'));
 assert(misu.d.subarray(Math.floor(misu.h * 0.83) * misu.w * 4).some((value, index) => index % 4 === 3 && value > 0),
     'the comma below ș remains visible under the cap-height badge');
 assert.strictEqual(badge.plan('M').scale, 4, 'the standalone M has a 4× master texture');
+
+const m340i = badge.plan('M340i');
+const card = overlay.drawOverlay(badge.draw(m340i), Math.round(m340i.width * 30 / m340i.height), 30);
+const pad = overlay.overlayPadding(30);
+const alpha = (x, y) => card.d[(y * card.w + x) * 4 + 3];
+assert.strictEqual(alpha(0, 0), 0);
+assert(alpha(Math.floor(card.w / 2), pad - 1) >= 180, 'the map darkens immediately above the badge');
+assert(alpha(Math.floor(card.w / 2), pad - 20) < 70, 'the shadow feathers out into the map');
+
 
 async function main() {
     const app = new EventEmitter();
@@ -102,16 +119,24 @@ async function main() {
     actions.CL_DOWN();
     assert.deepStrictEqual([values.get('x'), values.get('y')], [20, 10]);
     assert.strictEqual(render.calls.slice(-1)[0][1].x, create[1].x + 20);
+    assert.strictEqual(render.calls.filter(call => call[0] === 'pixels').length, 1, 'movement reuses the texture');
     slider.emit('changed', 9);
-    assert.strictEqual(render.calls.slice(-1)[0][1].h, 56);
-    assert.strictEqual(render.calls.filter(call => call[0] === 'pixels').length, 1, 'reuse texture for move and resize');
+    const [resize] = render.calls.slice(-2);
+    assert.strictEqual(resize[1].h, 56 + 2 * overlay.overlayPadding(56));
+    assert.strictEqual(resize[1].h, resize[1].ih);
+    assert.strictEqual(render.calls.filter(call => call[0] === 'pixels').length, 2, 'resize regenerates a pixel-sized texture');
     actions.CL_RESET();
     assert.deepStrictEqual([values.get('x'), values.get('y')], [0, 0]);
+    settings.set('logo', 'M3 CRT');
+    const [replacement] = render.calls.slice(-2);
+    const m3 = badge.plan('M3');
+    assert.strictEqual(replacement[1].w, Math.round(m3.width * 56 / m3.height) + 2 * overlay.overlayPadding(56));
     actions.CL_MODEL3({ row: 1 });
     assert.strictEqual(values.get('logo'), 'M40e');
     assert.deepStrictEqual(render.calls.slice(-3).map(call => call[0]), ['drop', 'image', 'pixels']);
+    const uploads = render.calls.filter(call => call[0] === 'pixels').length;
     render.emit('ready');
-    assert.strictEqual(render.calls.filter(call => call[0] === 'pixels').length, 2, 'client retains existing texture');
+    assert.strictEqual(render.calls.filter(call => call[0] === 'pixels').length, uploads, 'client retains existing texture');
     const custom = spec.screens[0].items.find(item => item[1] === 'CL_MODEL3')[3];
     actions.CL_MODEL3({ row: custom.indexOf('MHT Smecheroasa') });
     assert.strictEqual(values.get('logo'), 'MHT Smecheroasa');

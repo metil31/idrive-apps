@@ -17,7 +17,7 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 | **Metil's HUD Apps** | 0.2.5 | Turn signals, native CarPlay ETA, and now-playing information |
 | **Waze ETA iOS** | 0.3.11 | Waze ETA, turns, roundabout exit number, lane guidance and forks |
 | **Speed Limit Romania** | 1.3.3 | Offline speed limits, cameras and priority signs, with Waze preferred when confirmed |
-| **Cluster Logo** | 0.1.2 | 95 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa |
+| **Cluster Logo** | 0.1.3 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa |
 | **Drive Temps** | 0.1.1 | Engine oil, coolant and supported gearbox oil on the HUD and cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
 | **Waze CarPlay Reader** | 0.3.3 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
@@ -58,7 +58,7 @@ Turn signals and native ETA schedule updates for the next visible change. Media 
 
 ## Cluster Logo
 
-Select an emblem from **BMW M**, **M Performance**, **Electric M**, or **Custom**. The catalog includes the standalone M, classic M and Competition models, M40i, M40d, M50 and M60 variants, and the custom M40e, Mișu and MHT Smecheroasa. Badge textures render at up to 4× resolution within the panel texture limit. The satin-silver badges are drawn on the full 1920 × 720 cluster via `cluster-render`, with or without navigation or a cluster map. BMW display arbitration can temporarily hide the layer during vehicle warnings. When the full panel is active, iDrive may hide its stock cluster media widget.
+Select an emblem from **BMW M**, **M Performance**, **Electric M**, or **Custom**. The catalog includes the standalone M, classic M models, M40i, M40d, M50 and M60 variants, and the custom M40e, Mișu and MHT Smecheroasa. Badge artwork is rendered at up to 4× resolution and downsampled to the selected size. Metal shading and a feathered shadow keep the badges readable over the cluster map. The satin-silver badges are drawn on the full 1920 × 720 cluster via `cluster-render`, with or without navigation or a cluster map. BMW display arbitration can temporarily hide the layer during vehicle warnings. When the full panel is active, iDrive may hide its stock cluster media widget.
 
 Choose **Preview logo** while stationary in READY to position the selected badge. Use the four direction buttons for 10 px steps, the size slider for heights from 14 to 56 px, or **Default position** to move it back to the top center. The preview ends when the vehicle moves, you leave the menu, or after 90 seconds. Enable **Show on cluster** to display the saved badge in READY. The live overlay starts switched off. [Badge references and credits](projects/sound-drive/apps/cluster_logo/NOTICE)
 
