@@ -51,6 +51,14 @@ class Temperatures {
         return value === null && id === 'gearbox' ? fresh('gearboxSignal') : value;
     }
 
+    engineCold(settings, now) {
+        for (const sensor of SENSORS.slice(0, 2)) {
+            const value = this.get(sensor.id, now);
+            if (value !== null) return value < (Number(settings.get(sensor.id + 'Warm')) || sensor.warm);
+        }
+        return false;
+    }
+
     visible(settings, now, demo) {
         const output = [];
         for (const sensor of SENSORS) {

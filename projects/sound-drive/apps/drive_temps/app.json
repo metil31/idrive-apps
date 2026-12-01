@@ -2,7 +2,7 @@
   "id": "drive_temps",
   "title": "Drive Temps",
   "description": "Engine oil, coolant and gearbox oil temperatures on the HUD or cluster.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -64,6 +64,16 @@
         ["button", "DT_PANEL_DOWN", "Move down"],
         ["button", "DT_PANEL_RESET", "Default position"],
         ["button", "DT_PANEL_DEMO", "Demo on cluster"],
+        ["header", "DT_COLD_HEAD", "Cold engine indicator"],
+        ["checkbox", "DT_COLD_ON", "Show cold engine icon"],
+        ["text", "DT_COLD_POS", "Position"],
+        ["slider", "DT_COLD_SIZE", "Size", 6],
+        ["button", "DT_COLD_LEFT", "Move left"],
+        ["button", "DT_COLD_RIGHT", "Move right"],
+        ["button", "DT_COLD_UP", "Move up"],
+        ["button", "DT_COLD_DOWN", "Move down"],
+        ["button", "DT_COLD_RESET", "Default position"],
+        ["button", "DT_COLD_DEMO", "Demo cold engine icon"],
         ["button", "DT_STOP", "Stop demo"]
       ]
     }
@@ -86,7 +96,11 @@
     {"key": "clusterLayout", "label": "Cluster layout", "type": "choice", "default": "horizontal", "options": [["horizontal", "Horizontal"], ["vertical", "Vertical"]], "hidden": true},
     {"key": "clusterX", "label": "Cluster left / right", "type": "number", "default": 0, "hidden": true},
     {"key": "clusterY", "label": "Cluster up / down", "type": "number", "default": 0, "hidden": true},
-    {"key": "clusterSize", "label": "Cluster size", "type": "number", "default": 3, "hidden": true}
+    {"key": "clusterSize", "label": "Cluster size", "type": "number", "default": 3, "hidden": true},
+    {"key": "cold", "label": "Cold engine icon", "type": "bool", "default": false, "hidden": true},
+    {"key": "coldSize", "label": "Cold engine icon size", "type": "number", "default": 3, "hidden": true},
+    {"key": "coldX", "label": "Cold engine icon X", "type": "number", "default": 0, "hidden": true},
+    {"key": "coldY", "label": "Cold engine icon Y", "type": "number", "default": 0, "hidden": true}
   ],
   "config": {
     "menuRomanian": {
@@ -104,6 +118,11 @@
       "DT_PANEL_HEAD": ["Bord"], "DT_PANEL_ON": ["Afiseaza pe bord"], "DT_PANEL_POS": ["Pozitie"], "DT_PANEL_SIZE": ["Marime"],
       "DT_PANEL_LAYOUT": ["Dispunere", ["Orizontal", "Vertical"]],
       "DT_PANEL_LEFT": ["Muta la stanga"], "DT_PANEL_RIGHT": ["Muta la dreapta"], "DT_PANEL_UP": ["Muta in sus"], "DT_PANEL_DOWN": ["Muta in jos"],
+      "DT_COLD_HEAD": ["Indicator motor rece"], "DT_COLD_ON": ["Afiseaza simbolul de motor rece"],
+      "DT_COLD_POS": ["Pozitie"], "DT_COLD_SIZE": ["Marime"],
+      "DT_COLD_LEFT": ["Muta la stanga"], "DT_COLD_RIGHT": ["Muta la dreapta"],
+      "DT_COLD_UP": ["Muta in sus"], "DT_COLD_DOWN": ["Muta in jos"],
+      "DT_COLD_RESET": ["Pozitia initiala"], "DT_COLD_DEMO": ["Demo simbol motor rece"],
       "DT_PANEL_RESET": ["Pozitia initiala"], "DT_PANEL_DEMO": ["Demo pe bord"], "DT_STOP": ["Opreste demo"]
     }
   }

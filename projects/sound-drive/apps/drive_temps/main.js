@@ -9,6 +9,7 @@ const { ReadOnlyDiag } = require('./kit/readonly-diag');
 const { watchRetry } = require('./kit/watch-retry');
 const { ClusterRender } = require('./cluster_render_client');
 const { Temperatures, SENSORS, decode } = require('./temperature');
+const { WIDTH: ICON_W, HEIGHT: ICON_H, SCALE: ICON_SCALE, renderColdIcon } = require('./cold-icon');
 
 const CONDITION = 'de.bmw.infrastructure.VehicleCondition';
 const CDS = 'de.bmw.infotainment.vehicle.CDS';
@@ -17,6 +18,8 @@ const TARGETS = {
     hud: { w: 800, h: 480, tx: 400, ty: 180, key: 'hud' },
     panel: { w: 1920, h: 720, tx: 960, ty: 610, key: 'cluster' },
 };
+const COLD_TARGET = Object.assign({}, TARGETS.panel, { tx: 1280, ty: 110, key: 'cold' });
+const CONTROLS = Object.assign({ cold: COLD_TARGET }, TARGETS);
 const LAYOUTS = {
     horizontal: { w: 292, h: 56, dx: 94, dy: 0 },
     vertical: { w: 104, h: 168, dx: 0, dy: 56 },
@@ -37,6 +40,10 @@ function place(settings, target, layout = LAYOUTS[layoutOf(settings, target.key)
     const x = clamp(tx + Number(settings.get(key + 'X') || 0) - width / 2, w - width);
     const y = clamp(ty + Number(settings.get(key + 'Y') || 0) - height / 2, h - height);
     return { x, y, w: width, h: height };
+}
+
+function placeCold(settings) {
+    return place(settings, COLD_TARGET, { w: ICON_W, h: ICON_H });
 }
 
 function renderCard(readings, romanian, layout = LAYOUTS.horizontal) {
@@ -60,9 +67,11 @@ function renderCard(readings, romanian, layout = LAYOUTS.horizontal) {
 function background({ app, settings, signals, log }) {
     const readings = new Temperatures(), layers = new Map();
     let ready = false, stopped = false, cycle = 0, client, connected = false, link, ticking, pollAt = 0;
-    let egsUnsupported = false, egsPending = false;
+    let egsUnsupported = false, egsPending = false, iconPixels;
     const preview = displayPreview(signals, log, () => ready && !stopped, draw);
     const active = () => ready && (settings.get('hud') || settings.get('cluster'));
+
+    const monitor = () => active() || (ready && settings.get('cold'));
 
     function close() {
         const current = client;
@@ -72,9 +81,10 @@ function background({ app, settings, signals, log }) {
 
     function draw() {
         if (stopped) return;
-        const sample = preview.current();
-        const values = active() || sample ? readings.visible(settings, Date.now(), !!sample) : [];
-        if (!values.length) { close(); return; }
+        const sample = preview.current(), now = Date.now();
+        const cold = sample === 'cold' || (!sample && ready && settings.get('cold') && readings.engineCold(settings, now));
+        const values = sample === 'cold' || (!active() && !sample) ? [] : readings.visible(settings, now, !!sample);
+        if (!values.length && !cold) { close(); return; }
         if (!client) {
             const current = client = new ClusterRender('drive_temps');
             current.on('ready', () => { if (client === current) { connected = true; draw(); } });
@@ -88,7 +98,7 @@ function background({ app, settings, signals, log }) {
         for (const [surface, target] of Object.entries(TARGETS)) {
             let layer = layers.get(surface);
             const offered = client.targets.split(',').includes(surface + ':' + target.w + 'x' + target.h);
-            if (!offered || !(sample ? sample === surface : settings.get(target.key))) {
+            if (!offered || !values.length || !(sample ? sample === surface : settings.get(target.key))) {
                 if (layer) { client.drop(layer.ref); layers.delete(surface); }
                 continue;
             }
@@ -111,6 +121,31 @@ function background({ app, settings, signals, log }) {
                 if (!textures.has(layoutKey)) textures.set(layoutKey, renderCard(values, romanian, layout));
                 if (client.pixels(layer.ref, null, textures.get(layoutKey))) layer.key = key;
             }
+        }
+        let icon = layers.get('cold');
+        const panel = client.targets.split(',').includes('panel:1920x720');
+        if (cold && panel) {
+            const rect = placeCold(settings), at = JSON.stringify(rect);
+            if (!icon) {
+                const ref = client.image(Object.assign({ target: 'panel', klass: 'overlay', z: 15,
+                    iw: ICON_W * ICON_SCALE, ih: ICON_H * ICON_SCALE, sampling: 'bilinear', contend: 0, yield: 1 }, rect));
+                if (!ref) return;
+                icon = { ref, at, uploaded: false };
+                layers.set('cold', icon);
+            } else if (icon.at !== at) {
+                client.set(icon.ref, rect);
+                icon.at = at;
+            }
+            if (!icon.uploaded) {
+                if (!iconPixels) {
+                    const { d } = renderColdIcon();
+                    iconPixels = Buffer.from(d.buffer, d.byteOffset, d.byteLength);
+                }
+                icon.uploaded = client.pixels(icon.ref, null, iconPixels);
+            }
+        } else if (icon) {
+            client.drop(icon.ref);
+            layers.delete('cold');
         }
     }
 
@@ -147,14 +182,14 @@ function background({ app, settings, signals, log }) {
 
     function tick() {
         if (stopped) return;
-        if (active() && !ticking) {
+        if (monitor() && !ticking) {
             ticking = setInterval(tick, 2000);
             if (ticking.unref) ticking.unref();
-        } else if (!active() && ticking) {
+        } else if (!monitor() && ticking) {
             clearInterval(ticking); ticking = null;
-            if (link) link.cancel();
         }
         if (active()) readGearbox(Date.now());
+        else if (link && egsPending) link.cancel();
         draw();
     }
 
@@ -170,7 +205,7 @@ function background({ app, settings, signals, log }) {
         } }, log, { pollMs: 10000 }),
         watchRetry(signals, CDS, '1', { statusEngineTemperature: value => {
             if (ready) { readings.engine(value, Date.now()); draw(); }
-        } }, log, { pollMs: 5000, poll: active }),
+        } }, log, { pollMs: 5000, poll: monitor }),
         watchRetry(signals, BASIC, '1', { basicDataSet: value => {
             if (ready) { readings.gearboxSignal(value, Date.now()); draw(); }
         } }, log),
@@ -212,15 +247,15 @@ function start(ctx) {
         slider('DT_WARM' + index, sensor.id + 'Warm',
             step => Math.min(sensor.max, Math.max(sensor.min, sensor.min + 5 * step)));
     }
-    for (const [surface, target] of Object.entries(TARGETS)) {
+    for (const [surface, target] of Object.entries(CONTROLS)) {
         const prefix = 'DT_' + surface.toUpperCase(), key = target.key;
         toggle(prefix + '_ON', key);
-        select(prefix + '_LAYOUT', key + 'Layout', LAYOUT_KEYS);
+        if (surface !== 'cold') select(prefix + '_LAYOUT', key + 'Layout', LAYOUT_KEYS);
         slider(prefix + '_SIZE', key + 'Size', step => Math.max(0, Math.min(6, step)));
         for (const [dir, axis, step] of [['LEFT', 'X', -10], ['RIGHT', 'X', 10], ['UP', 'Y', -10], ['DOWN', 'Y', 10]]) {
             ui.onClick(prefix + '_' + dir, () => {
                 const keyAxis = key + axis, extent = axis === 'X' ? target.w : target.h;
-                const centre = axis === 'X' ? target.tx : target.ty, rect = place(settings, target);
+                const centre = axis === 'X' ? target.tx : target.ty, rect = surface === 'cold' ? placeCold(settings) : place(settings, target);
                 const half = (axis === 'X' ? rect.w : rect.h) / 2;
                 const value = Math.max(Math.ceil(half - centre), Math.min(Math.floor(extent - centre - half),
                     Number(settings.get(keyAxis) || 0) + step));
@@ -254,10 +289,10 @@ function start(ctx) {
                 if (component && component.setStepValue) component.setStepValue((v - sensor.min) / 5);
             });
         }
-        for (const [surface, { key }] of Object.entries(TARGETS)) {
+        for (const [surface, { key }] of Object.entries(CONTROLS)) {
             const prefix = 'DT_' + surface.toUpperCase(), id = prefix + '_SIZE';
             write(prefix + '_ON', settings.get(key), v => ui.checked(prefix + '_ON', v));
-            write(prefix + '_LAYOUT', LAYOUT_KEYS.indexOf(layoutOf(settings, key)), v => ui.selected(prefix + '_LAYOUT', v));
+            if (surface !== 'cold') write(prefix + '_LAYOUT', LAYOUT_KEYS.indexOf(layoutOf(settings, key)), v => ui.selected(prefix + '_LAYOUT', v));
             write(id, settings.get(key + 'Size'), step => {
                 ui.cells(id, 0, { TextDescription: t('Size ', 'Marime ') + SIZES[step] + '%' });
                 const component = ui.comp(id);

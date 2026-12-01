@@ -18,7 +18,7 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 | **Waze ETA iOS** | 0.3.11 | Waze ETA, turns, roundabout exit number, lane guidance and forks |
 | **Speed Limit Romania** | 1.3.3 | Offline speed limits, cameras and priority signs, with Waze preferred when confirmed |
 | **Cluster Logo** | 0.1.3 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa |
-| **Drive Temps** | 0.1.1 | Engine oil, coolant and supported gearbox oil on the HUD and cluster |
+| **Drive Temps** | 0.1.2 | Temperatures on the HUD and cluster, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
 | **Waze CarPlay Reader** | 0.3.3 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
 
@@ -67,6 +67,8 @@ Choose **Preview logo** while stationary in READY to position the selected badge
 Shows engine oil, coolant and gearbox oil as blue digits. Choose a horizontal row or a vertical column independently for the HUD and cluster, and adjust each display's position and size in **Drive Temps**. **Until warm** hides each sensor for the rest of the current READY cycle after it reaches its configured threshold. The starting thresholds are 80 °C for oil and coolant and 60 °C for gearbox oil. These are adjustable display thresholds, not model-specific operating limits. Choose **Always** to keep readings visible.
 
 Gearbox oil is available on supported vehicles, from a changing BMW temperature signal or a read-only EGS query. Missing readings are omitted. The demos show all three sample readings while stationary. The cluster overlay uses the full panel independently of the map. [Temperature source reference](projects/sound-drive/apps/drive_temps/NOTICE)
+
+Enable **Show cold engine icon** in **Cold engine indicator** to display a blue car and thermometer while the vehicle is in READY and engine oil is below its warm threshold. If oil temperature is unavailable, the indicator uses coolant and its configured threshold. The icon has separate position and size controls and a stationary demo.
 
 ## Seat Comfort
 
