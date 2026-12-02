@@ -2,7 +2,7 @@
   "id": "m_shortcuts",
   "title": "M Shortcuts",
   "description": "Local diagnostics and configurable mode previews for M1/M2.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -88,6 +88,11 @@
         ],
         [
           "button",
+          "MS_EXPORT_TEXT",
+          "View capture on screen"
+        ],
+        [
+          "button",
           "MS_EXPORT_QR",
           "Show capture QR"
         ],
@@ -163,6 +168,58 @@
         ],
         [
           "MS_QR_BACK",
+          "Back"
+        ]
+      ]
+    },
+    {
+      "name": "CAPTURE_TEXT",
+      "kind": "menu",
+      "title": "Capture log",
+      "items": [
+        [
+          "text",
+          "MS_TEXT_PAGE",
+          "Capture page"
+        ],
+        [
+          "text",
+          "MS_TEXT_LINE0",
+          " "
+        ],
+        [
+          "text",
+          "MS_TEXT_LINE1",
+          " "
+        ],
+        [
+          "text",
+          "MS_TEXT_LINE2",
+          " "
+        ],
+        [
+          "text",
+          "MS_TEXT_LINE3",
+          " "
+        ],
+        [
+          "text",
+          "MS_TEXT_LINE4",
+          " "
+        ],
+        [
+          "button",
+          "MS_TEXT_NEXT",
+          "Next page"
+        ],
+        [
+          "button",
+          "MS_TEXT_PREV",
+          "Previous page"
+        ],
+        [
+          "button",
+          "MS_TEXT_BACK",
           "Back"
         ]
       ]
@@ -300,6 +357,18 @@
         "Pagina urmatoare"
       ],
       "MS_QR_BACK": [
+        "Inapoi"
+      ],
+      "MS_EXPORT_TEXT": [
+        "Vezi captura pe ecran"
+      ],
+      "MS_TEXT_PREV": [
+        "Pagina anterioara"
+      ],
+      "MS_TEXT_NEXT": [
+        "Pagina urmatoare"
+      ],
+      "MS_TEXT_BACK": [
         "Inapoi"
       ]
     }

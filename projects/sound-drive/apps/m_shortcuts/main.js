@@ -6,6 +6,7 @@ const { watchRetry } = require('./kit/watch-retry');
 const { captureLog } = require('./capture');
 const { createExport } = require('./export');
 const { readCapture, qrPages, recentEvents, renderPage } = require('./export-qr');
+const { reportPages, ROWS_PER_PAGE } = require('./capture-report');
 
 const MODES = ['off', 'hybrid', 'sport'];
 const MODE_LABELS = ['Off', 'Hybrid', 'Sport'];
@@ -30,7 +31,7 @@ function start(ctx) {
     const { t, render: renderLanguage } = menuLanguage(ctx);
     const rows = new Map(SOURCES.map(source => [source.id, { value: null, mode: '', changes: 0 }]));
     const drawn = new Map();
-    let watches = [], demo = null, qrCapture = null;
+    let watches = [], demo = null, qrCapture = null, textCapture = null;
     const capture = captureLog(dataDir, render);
     let exportState = 'idle', addresses = [], address = 0;
     const download = createExport(dataDir, capture.status().file, (state, urls = []) => {
@@ -127,7 +128,7 @@ function start(ctx) {
     }))));
     ui.onClick('MS_STOP', () => capture.stop('manual'));
     function showQr() {
-        if (!qrCapture || !ui.isVisible('CAPTURE_QR')) return;
+        if (!qrCapture) return;
         renderLanguage('CAPTURE_QR');
         return ui.image('CAPTURE_QR_GFX', renderPage(qrCapture.pages, qrCapture.index,
             qrCapture.events, settings.get('menuLanguage') === 'ro'));
@@ -142,7 +143,7 @@ function start(ctx) {
             render();
             return;
         }
-        return ui.open('CAPTURE_QR');
+        return ui.open('CAPTURE_QR').then(showQr);
     });
     function turnQr(delta) {
         if (!qrCapture) return;
@@ -152,6 +153,33 @@ function start(ctx) {
     ui.onClick('MS_QR_PREV', () => turnQr(-1));
     ui.onClick('MS_QR_NEXT', () => turnQr(1));
     ui.onClick('MS_QR_BACK', () => ui.close('CAPTURE_QR'));
+    const writeCaptureText = () => {
+        if (!textCapture) return Promise.resolve();
+        renderLanguage('CAPTURE_TEXT');
+        const { pages, index } = textCapture;
+        const writes = [ui.text('MS_TEXT_PAGE', t('Page ', 'Pagina ') + (index + 1) + ' / ' + pages.length)];
+        for (let i = 0; i < ROWS_PER_PAGE; i++) {
+            writes.push(ui.text('MS_TEXT_LINE' + i, pages[index][i] || ' '));
+        }
+        return Promise.all(writes);
+    };
+    ui.onClick('MS_EXPORT_TEXT', () => {
+        capture.stop('export');
+        const romanian = settings.get('menuLanguage') === 'ro';
+        let pages;
+        try { pages = reportPages(readCapture(dataDir, capture.status().file), romanian); }
+        catch (_) { pages = [[t('Save a capture first', 'Salveaza mai intai o captura')]]; }
+        textCapture = { pages, index: 0 };
+        return writeCaptureText().then(() => ui.open('CAPTURE_TEXT')).then(writeCaptureText);
+    });
+    function turnText(delta) {
+        if (!textCapture) return;
+        textCapture.index = Math.max(0, Math.min(textCapture.pages.length - 1, textCapture.index + delta));
+        return writeCaptureText();
+    }
+    ui.onClick('MS_TEXT_PREV', () => turnText(-1));
+    ui.onClick('MS_TEXT_NEXT', () => turnText(1));
+    ui.onClick('MS_TEXT_BACK', () => ui.close('CAPTURE_TEXT'));
     ui.onClick('MS_EXPORT', () => {
         capture.stop('export');
         download.start();
