@@ -1,0 +1,271 @@
+{
+  "id": "m_shortcuts",
+  "title": "M Shortcuts",
+  "description": "Local diagnostics and configurable mode previews for M1/M2.",
+  "version": "0.1.2",
+  "language": "en",
+  "license": "MIT",
+  "vendor": "custom",
+  "loggingId": "MSCT",
+  "mguHmi": [
+    "ID7"
+  ],
+  "signals": {
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "_optional": "Vehicle driving mode status",
+      "statusFESVehicleDynamicSwitchHMI": "rs"
+    },
+    "de.bmw.infotainment.misc.MDrive": {
+      "_optional": "M Drive system status",
+      "statusMSystem": "rs"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "menu",
+      "settings": true,
+      "title": "M Shortcuts",
+      "items": [
+        [
+          "dropdown",
+          "APP_LANGUAGE",
+          "Language",
+          [
+            "English",
+            "Romana"
+          ]
+        ],
+        [
+          "header",
+          "MS_SIGNALS",
+          "Signal check"
+        ],
+        [
+          "text",
+          "MS_FES",
+          "Driving mode"
+        ],
+        [
+          "text",
+          "MS_MDRIVE",
+          "M Drive"
+        ],
+        [
+          "button",
+          "MS_RESET",
+          "Reset change counts"
+        ],
+        [
+          "header",
+          "MS_CAPTURE",
+          "Capture"
+        ],
+        [
+          "text",
+          "MS_CAPTURE_STATUS",
+          "Capture status"
+        ],
+        [
+          "button",
+          "MS_START",
+          "Start capture (90 s)"
+        ],
+        [
+          "button",
+          "MS_MARK_M1",
+          "Mark next M1 press"
+        ],
+        [
+          "button",
+          "MS_MARK_M2",
+          "Mark next M2 press"
+        ],
+        [
+          "button",
+          "MS_STOP",
+          "Stop capture"
+        ],
+        [
+          "button",
+          "MS_EXPORT",
+          "Download to phone"
+        ],
+        [
+          "text",
+          "MS_EXPORT_STATUS",
+          "Phone download"
+        ],
+        [
+          "button",
+          "MS_EXPORT_NEXT",
+          "Next network address"
+        ],
+        [
+          "header",
+          "MS_DEMO",
+          "Mode assignment (demo)"
+        ],
+        [
+          "dropdown",
+          "MS_ASSIGN_M1",
+          "M1",
+          [
+            "Off",
+            "Hybrid",
+            "Sport"
+          ]
+        ],
+        [
+          "dropdown",
+          "MS_ASSIGN_M2",
+          "M2",
+          [
+            "Off",
+            "Hybrid",
+            "Sport"
+          ]
+        ],
+        [
+          "button",
+          "MS_M1",
+          "Simulate M1"
+        ],
+        [
+          "button",
+          "MS_M2",
+          "Simulate M2"
+        ],
+        [
+          "text",
+          "MS_PROFILE",
+          "Demo mode"
+        ]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "menuLanguage",
+      "label": "Language",
+      "type": "choice",
+      "default": "en",
+      "options": [
+        [
+          "en",
+          "English"
+        ],
+        [
+          "ro",
+          "Romana"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "m1Mode",
+      "label": "M1",
+      "type": "choice",
+      "default": "hybrid",
+      "options": [
+        [
+          "off",
+          "Off"
+        ],
+        [
+          "hybrid",
+          "Hybrid"
+        ],
+        [
+          "sport",
+          "Sport"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "m2Mode",
+      "label": "M2",
+      "type": "choice",
+      "default": "sport",
+      "options": [
+        [
+          "off",
+          "Off"
+        ],
+        [
+          "hybrid",
+          "Hybrid"
+        ],
+        [
+          "sport",
+          "Sport"
+        ]
+      ],
+      "hidden": true
+    }
+  ],
+  "config": {
+    "menuRomanian": {
+      "APP_LANGUAGE": [
+        "Limba",
+        [
+          "Engleza",
+          "Romana"
+        ]
+      ],
+      "MS_SIGNALS": [
+        "Verificare semnale"
+      ],
+      "MS_RESET": [
+        "Reseteaza numarul de schimbari"
+      ],
+      "MS_DEMO": [
+        "Atribuire moduri (demo)"
+      ],
+      "MS_M1": [
+        "Simuleaza M1"
+      ],
+      "MS_M2": [
+        "Simuleaza M2"
+      ],
+      "MS_CAPTURE": [
+        "Captura"
+      ],
+      "MS_START": [
+        "Porneste captura (90 s)"
+      ],
+      "MS_MARK_M1": [
+        "Marcheaza urmatoarea apasare M1"
+      ],
+      "MS_MARK_M2": [
+        "Marcheaza urmatoarea apasare M2"
+      ],
+      "MS_STOP": [
+        "Opreste captura"
+      ],
+      "MS_ASSIGN_M1": [
+        "M1",
+        [
+          "Oprit",
+          "Hybrid",
+          "Sport"
+        ]
+      ],
+      "MS_ASSIGN_M2": [
+        "M2",
+        [
+          "Oprit",
+          "Hybrid",
+          "Sport"
+        ]
+      ],
+      "MS_EXPORT": [
+        "Descarca pe telefon"
+      ],
+      "MS_EXPORT_NEXT": [
+        "Urmatoarea adresa de retea"
+      ]
+    }
+  }
+}

@@ -20,6 +20,7 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 | **Cluster Logo** | 0.1.4 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa |
 | **Drive Temps** | 0.1.2 | Temperatures on the HUD and cluster, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
+| **M Shortcuts** | 0.1.2 | Read-only M1/M2 diagnostics, configurable demos and phone capture download |
 | **Waze CarPlay Reader** | 0.3.3 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
 
 ## Waze ETA iOS
@@ -75,6 +76,12 @@ Enable **Show cold engine icon** in **Cold engine indicator** to display a blue 
 Select the front seats, heat level and outside-temperature threshold. The defaults are both front seats, level 2 and 8 °C. Enable automatic startup in the menu. The app tries once per selected seat, after the vehicle goes from off to READY while stationary and strictly below the threshold. The command has a three-minute duration. Turning the heating off manually will not trigger another start in the same cycle.
 
 Experimental and specific to compatible BDC_G05 front heating. Seat-module checks are repeated at least 20 seconds apart before activation. The app reports the result in its menu. Rear heating and ventilation are unavailable in this version. [Heating Comfort reference](https://github.com/NamelsMissing/mgu-apps/tree/main/apps/g21_wheelheat)
+
+## M Shortcuts
+
+On a stationary vehicle, start a capture and use **Mark next M1 press** or **Mark next M2 press** immediately before pressing the corresponding steering-wheel button. A known change at the centre console provides a reference. The capture records mode and M Drive status changes for up to 90 seconds, with manual markers for correlation. It does not detect raw button events.
+
+Select **Download to phone** after recording, then open the displayed address on a phone on the same local network. The link lasts two minutes while the menu is open. It downloads the latest `m-shortcuts-capture.jsonl` file. M1 and M2 assignments currently apply to the demo only.
 
 ## Build and verify
 
