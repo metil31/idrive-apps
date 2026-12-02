@@ -4,7 +4,15 @@ const ROWS_PER_PAGE = 5;
 const LINE_LIMIT = 48;
 
 function sourceName(source) {
-    return source === 'statusMSystem' ? 'M Drive' : 'FES';
+    const names = {
+        statusMSystem: 'M Drive',
+        operationMModeButtons: 'M buttons',
+        operationModeButtons: 'Mode buttons',
+        statusAudioVolumeButton: 'Wheel vol',
+        statusSpecialFunctionButton: 'Wheel special 1',
+        statusSpecialFunctionButton2: 'Wheel special 2',
+    };
+    return names[source] || 'FES';
 }
 
 function reportPages(capture, romanian) {
@@ -29,13 +37,15 @@ function reportPages(capture, romanian) {
         case 'start':
             for (const sample of Array.isArray(data.baseline) ? data.baseline : []) {
                 add(time + ' ' + sourceName(sample.source) + ' ' + t('start:', 'initial:'),
-                    sample.value || t('no data', 'fara date'));
+                    sample.source === 'statusMSystem' && (sample.value || '').includes('SIGNAL_UNBEFUELLT') ?
+                        t('see changes below', 'vezi schimbarile de mai jos') : sample.value || t('no data', 'fara date'));
             }
             break;
         case 'manual-marker':
             add(time + ' ' + t('Manual marker:', 'Marcaj manual:'), data.button);
             break;
         case 'signal':
+        case 'button-signal':
             add(time + ' ' + sourceName(data.source) + ':', data.value);
             break;
         case 'unavailable':
@@ -53,4 +63,4 @@ function reportPages(capture, romanian) {
     return pages;
 }
 
-module.exports = { reportPages, ROWS_PER_PAGE };
+module.exports = { reportPages, ROWS_PER_PAGE, sourceName };

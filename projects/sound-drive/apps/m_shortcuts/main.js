@@ -12,12 +12,25 @@ const { catalogLines } = require('./input-catalog');
 const MODES = ['off', 'hybrid', 'sport'];
 const MODE_LABELS = ['Off', 'Hybrid', 'Sport'];
 
+const FES = 'de.bmw.infotainment.drivingexcitement.FES';
+const MDRIVE = 'de.bmw.infotainment.misc.MDrive';
+const WHEEL = 'de.bmw.infotainment.controlelements.SteeringWheelPushButton';
+const MYCAR = 'de.bmw.infotainment.controlelements.MyCarButton';
 const SOURCES = [
-    { id: 'MS_FES', label: ['Driving mode', 'Mod de condus'],
-        iface: 'de.bmw.infotainment.drivingexcitement.FES', field: 'statusFESVehicleDynamicSwitchHMI', select: value => value.actualValueModeDrivingExperience },
-    { id: 'MS_MDRIVE', label: ['M Drive', 'M Drive'],
-        iface: 'de.bmw.infotainment.misc.MDrive', field: 'statusMSystem' },
+    { id: 'MS_FES', label: ['Driving mode', 'Mod de condus'], iface: FES,
+        field: 'statusFESVehicleDynamicSwitchHMI', select: value => value.actualValueModeDrivingExperience },
+    { id: 'MS_MDRIVE', label: ['M Drive', 'M Drive'], iface: MDRIVE, field: 'statusMSystem' },
+    { id: 'MS_BUTTON', label: ['M button input', 'Intrare butoane M'], iface: MDRIVE, field: 'operationMModeButtons', button: true },
+    { id: 'MS_CONSOLE', label: ['Mode button input', 'Intrare butoane mod'], iface: MYCAR, field: 'operationModeButtons', button: true },
+    ...['statusAudioVolumeButton', 'statusSpecialFunctionButton', 'statusSpecialFunctionButton2'].map(field => ({
+        id: 'MS_WHEEL', label: ['Steering wheel input', 'Intrare volan'], iface: WHEEL, field, button: true,
+    })),
 ];
+const GROUPS = new Map();
+for (const source of SOURCES) {
+    if (!GROUPS.has(source.iface)) GROUPS.set(source.iface, []);
+    GROUPS.get(source.iface).push(source);
+}
 
 function signature(value) {
     if (Array.isArray(value)) return '[' + value.map(signature).join(',') + ']';
@@ -30,8 +43,9 @@ function signature(value) {
 function start(ctx) {
     const { app, ui, signals, settings, log, dataDir } = ctx;
     const { t, render: renderLanguage } = menuLanguage(ctx);
-    const rows = new Map(SOURCES.map(source => [source.id, { value: null, mode: '', changes: 0 }]));
+    const rows = new Map(SOURCES.map(source => [source.field, { value: null, mode: '', changes: 0 }]));
     const drawn = new Map();
+    const buttons = new Map(SOURCES.filter(source => source.button).map(source => [source.id, source.label]));
     let watches = [], demo = null, qrCapture = null, textCapture = null;
     const capture = captureLog(dataDir, render);
     let exportState = 'idle', addresses = [], address = 0;
@@ -52,10 +66,16 @@ function start(ctx) {
         if (!ui.isVisible('MAIN')) return;
         if (renderLanguage()) drawn.clear();
         for (const source of SOURCES) {
-            const row = rows.get(source.id);
+            if (source.button) continue;
+            const row = rows.get(source.field);
             const status = row.value === null ? t('No data', 'Fara date') :
                 row.changes + ' ' + t('changes', 'schimbari');
             display(source.id, [t(...source.label), row.mode, status].filter(Boolean).join(' · '));
+        }
+        for (const [id, label] of buttons) {
+            const count = SOURCES.filter(source => source.id === id)
+                .reduce((total, source) => total + rows.get(source.field).changes, 0);
+            display(id, t(...label) + ' · ' + count + ' ' + t('notifications', 'notificari'));
         }
         const status = capture.status();
         const captureText = status.error ? t('Could not write capture', 'Captura nu a putut fi salvata') :
@@ -90,30 +110,37 @@ function start(ctx) {
     function visible(open) {
         if (!open) { close(); return; }
         drawn.clear();
-        if (!watches.length) watches = SOURCES.map(source => {
-            const row = rows.get(source.id);
-            return watchRetry(signals, source.iface, '1', {
-                [source.field]: value => {
+        if (!watches.length) watches = Array.from(GROUPS, ([iface, sources]) => {
+            const handlers = {};
+            for (const source of sources) {
+                const row = rows.get(source.field);
+                handlers[source.field] = value => {
                     const sample = source.select && value != null ? source.select(value) : value;
                     if (sample === undefined || sample === null) return;
                     const next = signature(sample);
                     const previous = row.value;
-                    if (previous !== null && previous !== next) row.changes++;
+                    if (source.button || previous !== null && previous !== next) row.changes++;
                     row.value = next;
                     if (source.select) row.mode = String(sample);
-                    if (previous !== next) capture.add('signal', {
+                    if (source.button || previous !== next) capture.add(source.button ? 'button-signal' : 'signal', {
                         source: source.field, value: next.slice(0, 512),
                     });
                     render();
-                },
-            }, log, {
-                pollMs: 2000,
+                };
+            }
+            return watchRetry(signals, iface, '1', handlers, log, {
+                pollMs: iface === FES ? 2000 : 0,
+                poll: () => iface === FES,
                 onAvailability(available) {
-                    if (!available && row.value !== null) {
-                        row.value = null; row.mode = '';
+                    if (available) return;
+                    for (const source of sources) {
+                        const row = rows.get(source.field);
+                        if (row.value === null) continue;
+                        row.value = null;
+                        row.mode = '';
                         capture.add('unavailable', { source: source.field });
-                        render();
                     }
+                    render();
                 },
             });
         });
@@ -124,10 +151,11 @@ function start(ctx) {
         for (const row of rows.values()) row.changes = 0;
         render();
     });
-    ui.onClick('MS_START', () => capture.start(SOURCES.map(source => ({
-        source: source.field, value: (rows.get(source.id).value || '').slice(0, 512),
+    ui.onClick('MS_START', () => capture.start(SOURCES.filter(source => !source.button).map(source => ({
+        source: source.field, value: (rows.get(source.field).value || '').slice(0, 512),
     }))));
     ui.onClick('MS_STOP', () => capture.stop('manual'));
+    ui.onClick('MS_MARK_REF', () => capture.add('manual-marker', { button: 'VOL' }));
     function showQr() {
         if (!qrCapture) return;
         renderLanguage('CAPTURE_QR');

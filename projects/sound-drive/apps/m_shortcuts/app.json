@@ -2,7 +2,7 @@
   "id": "m_shortcuts",
   "title": "M Shortcuts",
   "description": "Local diagnostics and configurable mode previews for M1/M2.",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -17,7 +17,18 @@
     },
     "de.bmw.infotainment.misc.MDrive": {
       "_optional": "M Drive system status",
-      "statusMSystem": "rs"
+      "statusMSystem": "rs",
+      "operationMModeButtons": "s"
+    },
+    "de.bmw.infotainment.controlelements.SteeringWheelPushButton": {
+      "_optional": "Steering-wheel button notifications",
+      "statusAudioVolumeButton": "s",
+      "statusSpecialFunctionButton": "s",
+      "statusSpecialFunctionButton2": "s"
+    },
+    "de.bmw.infotainment.controlelements.MyCarButton": {
+      "_optional": "Mode button notifications",
+      "operationModeButtons": "s"
     }
   },
   "screens": [
@@ -52,6 +63,21 @@
           "M Drive"
         ],
         [
+          "text",
+          "MS_WHEEL",
+          "Steering wheel input"
+        ],
+        [
+          "text",
+          "MS_BUTTON",
+          "M button input"
+        ],
+        [
+          "text",
+          "MS_CONSOLE",
+          "Mode button input"
+        ],
+        [
           "button",
           "MS_RESET",
           "Reset change counts"
@@ -75,6 +101,11 @@
           "button",
           "MS_START",
           "Start capture (90 s)"
+        ],
+        [
+          "button",
+          "MS_MARK_REF",
+          "Mark next steering wheel volume press"
         ],
         [
           "button",
@@ -378,6 +409,9 @@
       ],
       "MS_INPUT_SCAN": [
         "Cauta intrari de la volan"
+      ],
+      "MS_MARK_REF": [
+        "Marcheaza urmatoarea apasare de volum"
       ]
     }
   }

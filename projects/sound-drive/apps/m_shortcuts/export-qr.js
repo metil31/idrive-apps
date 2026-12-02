@@ -6,6 +6,7 @@ const path = require('path');
 const zlib = require('zlib');
 const qr = require('./kit/qr');
 const { Canvas } = require('./kit/canvas');
+const { sourceName } = require('./capture-report');
 
 const VERSION = 11;
 const ECL = 'M';
@@ -42,8 +43,8 @@ function recentEvents(capture) {
         const data = row.details || {};
         const time = (Number(row.ms) / 1000).toFixed(2) + ' s';
         if (row.event === 'manual-marker') events.push(time + '   ' + data.button + ' (marker)');
-        if (row.event === 'signal' || row.event === 'unavailable') {
-            const name = data.source === 'statusMSystem' ? 'M Drive' : 'FES';
+        if (row.event === 'signal' || row.event === 'button-signal' || row.event === 'unavailable') {
+            const name = sourceName(data.source);
             events.push(time + '   ' + name + ' · ' + (data.value || 'unavailable').slice(0, 42));
         }
     }
