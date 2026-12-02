@@ -7,6 +7,7 @@ const { captureLog } = require('./capture');
 const { createExport } = require('./export');
 const { readCapture, qrPages, recentEvents, renderPage } = require('./export-qr');
 const { reportPages, ROWS_PER_PAGE } = require('./capture-report');
+const { catalogLines } = require('./input-catalog');
 
 const MODES = ['off', 'hybrid', 'sport'];
 const MODE_LABELS = ['Off', 'Hybrid', 'Sport'];
@@ -163,14 +164,23 @@ function start(ctx) {
         }
         return Promise.all(writes);
     };
+    function openText(pages) {
+        textCapture = { pages, index: 0 };
+        return writeCaptureText().then(() => ui.open('CAPTURE_TEXT')).then(writeCaptureText);
+    }
+    ui.onClick('MS_INPUT_SCAN', () => {
+        capture.stop('input-catalog');
+        const lines = catalogLines(settings.get('menuLanguage') === 'ro'), pages = [];
+        for (let i = 0; i < lines.length; i += ROWS_PER_PAGE) pages.push(lines.slice(i, i + ROWS_PER_PAGE));
+        return openText(pages);
+    });
     ui.onClick('MS_EXPORT_TEXT', () => {
         capture.stop('export');
         const romanian = settings.get('menuLanguage') === 'ro';
         let pages;
         try { pages = reportPages(readCapture(dataDir, capture.status().file), romanian); }
         catch (_) { pages = [[t('Save a capture first', 'Salveaza mai intai o captura')]]; }
-        textCapture = { pages, index: 0 };
-        return writeCaptureText().then(() => ui.open('CAPTURE_TEXT')).then(writeCaptureText);
+        return openText(pages);
     });
     function turnText(delta) {
         if (!textCapture) return;

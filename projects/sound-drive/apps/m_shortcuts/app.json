@@ -2,7 +2,7 @@
   "id": "m_shortcuts",
   "title": "M Shortcuts",
   "description": "Local diagnostics and configurable mode previews for M1/M2.",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -55,6 +55,11 @@
           "button",
           "MS_RESET",
           "Reset change counts"
+        ],
+        [
+          "button",
+          "MS_INPUT_SCAN",
+          "Find steering wheel inputs"
         ],
         [
           "header",
@@ -370,6 +375,9 @@
       ],
       "MS_TEXT_BACK": [
         "Inapoi"
+      ],
+      "MS_INPUT_SCAN": [
+        "Cauta intrari de la volan"
       ]
     }
   }
