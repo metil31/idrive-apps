@@ -20,7 +20,7 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 | **Cluster Logo** | 0.1.4 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa |
 | **Drive Temps** | 0.1.2 | Temperatures on the HUD and cluster, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
-| **M Shortcuts** | 0.1.2 | Read-only M1/M2 diagnostics, configurable demos and phone capture download |
+| **M Shortcuts** | 0.1.3 | Read-only M1/M2 diagnostics, configurable demos and phone capture download |
 | **Waze CarPlay Reader** | 0.3.3 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
 
 ## Waze ETA iOS
