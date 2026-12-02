@@ -5,6 +5,7 @@ const { menuLanguage } = require('./kit/menu-language');
 const { watchRetry } = require('./kit/watch-retry');
 const { captureLog } = require('./capture');
 const { createExport } = require('./export');
+const { readCapture, qrPages, recentEvents, renderPage } = require('./export-qr');
 
 const MODES = ['off', 'hybrid', 'sport'];
 const MODE_LABELS = ['Off', 'Hybrid', 'Sport'];
@@ -29,7 +30,7 @@ function start(ctx) {
     const { t, render: renderLanguage } = menuLanguage(ctx);
     const rows = new Map(SOURCES.map(source => [source.id, { value: null, mode: '', changes: 0 }]));
     const drawn = new Map();
-    let watches = [], demo = null;
+    let watches = [], demo = null, qrCapture = null;
     const capture = captureLog(dataDir, render);
     let exportState = 'idle', addresses = [], address = 0;
     const download = createExport(dataDir, capture.status().file, (state, urls = []) => {
@@ -125,6 +126,32 @@ function start(ctx) {
         source: source.field, value: (rows.get(source.id).value || '').slice(0, 512),
     }))));
     ui.onClick('MS_STOP', () => capture.stop('manual'));
+    function showQr() {
+        if (!qrCapture || !ui.isVisible('CAPTURE_QR')) return;
+        renderLanguage('CAPTURE_QR');
+        return ui.image('CAPTURE_QR_GFX', renderPage(qrCapture.pages, qrCapture.index,
+            qrCapture.events, settings.get('menuLanguage') === 'ro'));
+    }
+    ui.onClick('MS_EXPORT_QR', () => {
+        capture.stop('export');
+        try {
+            const data = readCapture(dataDir, capture.status().file);
+            qrCapture = { pages: qrPages(data), events: recentEvents(data), index: 0 };
+        } catch (_) {
+            exportState = 'missing'; addresses = []; address = 0;
+            render();
+            return;
+        }
+        return ui.open('CAPTURE_QR');
+    });
+    function turnQr(delta) {
+        if (!qrCapture) return;
+        qrCapture.index = Math.max(0, Math.min(qrCapture.pages.length - 1, qrCapture.index + delta));
+        return showQr();
+    }
+    ui.onClick('MS_QR_PREV', () => turnQr(-1));
+    ui.onClick('MS_QR_NEXT', () => turnQr(1));
+    ui.onClick('MS_QR_BACK', () => ui.close('CAPTURE_QR'));
     ui.onClick('MS_EXPORT', () => {
         capture.stop('export');
         download.start();
@@ -146,7 +173,11 @@ function start(ctx) {
             render();
         });
     }
-    ui.onVisible((screen, open) => { if (screen === 'MAIN') visible(open); });
+    ui.onVisible((screen, open) => {
+        if (screen === 'MAIN') visible(open);
+        if (screen === 'CAPTURE_QR' && open) Promise.resolve().then(showQr)
+            .catch(error => { if (log) log.warn('QR capture: ' + error.message); });
+    });
     settings.onChange(render);
     app.on('shutdown', close);
     visible(ui.isVisible('MAIN'));

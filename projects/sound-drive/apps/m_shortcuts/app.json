@@ -2,7 +2,7 @@
   "id": "m_shortcuts",
   "title": "M Shortcuts",
   "description": "Local diagnostics and configurable mode previews for M1/M2.",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -88,6 +88,11 @@
         ],
         [
           "button",
+          "MS_EXPORT_QR",
+          "Show capture QR"
+        ],
+        [
+          "button",
           "MS_EXPORT",
           "Download to phone"
         ],
@@ -140,6 +145,25 @@
           "text",
           "MS_PROFILE",
           "Demo mode"
+        ]
+      ]
+    },
+    {
+      "name": "CAPTURE_QR",
+      "kind": "canvas",
+      "title": "Capture QR",
+      "buttons": [
+        [
+          "MS_QR_PREV",
+          "Previous"
+        ],
+        [
+          "MS_QR_NEXT",
+          "Next"
+        ],
+        [
+          "MS_QR_BACK",
+          "Back"
         ]
       ]
     }
@@ -265,6 +289,18 @@
       ],
       "MS_EXPORT_NEXT": [
         "Urmatoarea adresa de retea"
+      ],
+      "MS_EXPORT_QR": [
+        "Arata captura QR"
+      ],
+      "MS_QR_PREV": [
+        "Inapoi o pagina"
+      ],
+      "MS_QR_NEXT": [
+        "Pagina urmatoare"
+      ],
+      "MS_QR_BACK": [
+        "Inapoi"
       ]
     }
   }
