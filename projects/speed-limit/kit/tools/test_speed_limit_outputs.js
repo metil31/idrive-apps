@@ -77,7 +77,7 @@ const ops = (op) => got.filter((g) => g.t === 'J' && g.m.op === op).map((g) => g
     out.update({ limit: 60, inferred: false, over: false }, Date.now());
     await wait(200);
     const hud = ops('layer').filter((m) => m.target === 'hud');
-    check(hud.length === 1 && hud[0].kind === 'image' && hud[0].class === 'overlay' && hud[0].w === 88 && hud[0].iw === 176 && hud[0].sampling === 'bilinear', 'HUD layer: an 88 px overlay with a 176 px texture');
+    check(hud.length === 1 && hud[0].kind === 'image' && hud[0].class === 'alert' && hud[0].w === 88 && hud[0].iw === 176 && hud[0].sampling === 'bilinear', 'HUD layer: an 88 px top-class layer with a 176 px texture');
     const hx = hud[0] || {};
     check(hx.x >= 0 && hx.x + 88 <= 800 && hx.y >= 0 && hx.y + 88 <= 480, 'HUD layer inside the 800x480 target (' + hx.x + ',' + hx.y + ')');
     check(got.some((g) => g.t === 'F' && g.ref === hx.ref && g.bytes === 176 * 176 * 4), 'HUD pixels sent whole (176x176 RGBA)');
@@ -174,11 +174,11 @@ const ops = (op) => got.filter((g) => g.t === 'J' && g.m.op === op).map((g) => g
         got.some((g) => g.t === 'F' && g.ref === small.ref && g.bytes === small.iw * small.ih * 4),
     '40 px HUD sign keeps its centre and sends the attached camera badge');
 
-    const panelSign = ops('layer').filter((m) => m.target === 'panel' && m.z === 20).slice(-1)[0];
+    const panelSign = ops('layer').filter((m) => m.target === 'panel' && m.z % 900 === 20).slice(-1)[0];
     const beforeAlert = got.length;
     out.setJunction({ kind: 'yield', metres: 60, demo: true }, Date.now());
     await wait(560);
-    const priority = ops('layer').find((m) => m.z === 21);
+    const priority = ops('layer').find((m) => m.z % 900 === 21);
     const faded = (ref) => got.slice(beforeAlert).filter((g) => g.t === 'J' && g.m.ref === ref &&
         typeof g.m.opacity === 'number').map((g) => g.m.opacity);
     check(priority && priority.target === 'hud' && priority.x === small.x && priority.y === small.y,
@@ -187,7 +187,7 @@ const ops = (op) => got.filter((g) => g.t === 'J' && g.m.op === op).map((g) => g
         ops('set').some((m) => m.ref === small.ref && m.visible === 0), 'speed sign fades out and priority sign fades in');
     check(got.slice(beforeAlert).filter((g) => g.t === 'F' && g.ref === priority.ref).length === 1,
         'fading does not repeatedly upload the doubled texture');
-    const clusterAlert = ops('layer').find((m) => m.target === 'panel' && m.z === 21);
+    const clusterAlert = ops('layer').find((m) => m.target === 'panel' && m.z % 900 === 21);
     check(clusterAlert && clusterAlert.x + clusterAlert.w === panelSign.x + panelSign.w && clusterAlert.y === panelSign.y &&
         faded(clusterAlert.ref).slice(-1)[0] === 1 &&
         ops('set').some((m) => m.ref === panelSign.ref && m.visible === 0),
@@ -210,9 +210,9 @@ const ops = (op) => got.filter((g) => g.t === 'J' && g.m.op === op).map((g) => g
     settings.v.clusterX = 10;
     out.setJunction({ kind: 'stop', metres: 30 }, Date.now());
     await wait(560);
-    const panelOnly = ops('layer').filter((m) => m.z === 21).slice(-1)[0];
+    const panelOnly = ops('layer').filter((m) => m.z % 900 === 21).slice(-1)[0];
     check(panelOnly.target === 'panel' && panelOnly.x + panelOnly.w === clusterAlert.x + clusterAlert.w + 10 &&
-        ops('layer').filter((m) => m.target === 'hud' && m.z === 21).length === 1,
+        ops('layer').filter((m) => m.target === 'hud' && m.z % 900 === 21).length === 1,
         'cluster toggle and position work independently of the HUD');
     out.stop();
     await wait(200);

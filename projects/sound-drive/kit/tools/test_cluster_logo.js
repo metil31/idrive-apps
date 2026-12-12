@@ -141,19 +141,37 @@ async function main() {
     actions.CL_MODEL3({ row: custom.indexOf('MHT Smecheroasa') });
     assert.strictEqual(values.get('logo'), 'MHT Smecheroasa');
     assert.deepStrictEqual(render.calls.slice(-3).map(call => call[0]), ['drop', 'image', 'pixels']);
+    // driving modes: Comfort "same" keeps the badge, its own layout swaps logo and place, hidden closes, Sport brings it back
+    const sportImage = render.calls.filter(call => call[0] === 'image').slice(-1)[0][1];
+    const calls = render.calls.length;
+    hooks.statusFESVehicleDynamicSwitchHMI({ actualValueModeDrivingExperience: 4 });
+    assert.strictEqual(render.calls.length, calls, 'Comfort as Sport changes nothing');
+    settings.set('comfortSetup', JSON.stringify({ logo: 'Mișu', x: 100 }));
+    settings.set('comfortMode', 'own');
+    const comfortImage = render.calls.filter(call => call[0] === 'image').slice(-1)[0][1];
+    assert.notStrictEqual(comfortImage, sportImage, "Comfort's own logo is drawn");
+    assert.strictEqual(comfortImage.x + comfortImage.w / 2, 960 + 100, "at Comfort's own place");
+    settings.set('comfortMode', 'hide');
+    assert.strictEqual(render.calls.slice(-1)[0][0], 'close', 'hidden in Comfort');
+    hooks.statusFESVehicleDynamicSwitchHMI({ actualValueModeDrivingExperience: 28 });
+    const back = Renderer.clients.slice(-1)[0].calls.filter(call => call[0] === 'image').slice(-1)[0][1];
+    assert.deepStrictEqual([back.x, back.w], [sportImage.x, sportImage.w], 'XtraBoost is Sport: its badge again');
+    assert.strictEqual(values.get('logo'), 'MHT Smecheroasa', "Sport's settings untouched");
+    const sportRender = Renderer.clients.slice(-1)[0];
     actions.CL_ON();
-    assert.strictEqual(render.calls.slice(-1)[0][0], 'close');
+    assert.strictEqual(sportRender.calls.slice(-1)[0][0], 'close');
 
     actions.CL_DEMO();
-    assert.strictEqual(Renderer.clients.length, 1, 'waits for a fresh standstill sample');
+    const clientsBefore = Renderer.clients.length;
+    assert.strictEqual(Renderer.clients.length, clientsBefore, 'waits for a fresh standstill sample');
     hooks.statusCarSpeed2({ speedVehicleCentreOfGravity: 0 });
-    assert.strictEqual(Renderer.clients.length, 2);
+    assert.strictEqual(Renderer.clients.length, clientsBefore + 1);
     hooks.statusCarSpeed2({ speedVehicleCentreOfGravity: 6 });
-    assert.strictEqual(Renderer.clients[1].calls.slice(-1)[0][0], 'close');
+    assert.strictEqual(Renderer.clients[clientsBefore].calls.slice(-1)[0][0], 'close');
     actions.CL_DEMO();
     hooks.statusCarSpeed2({ speedVehicleCentreOfGravity: 0 });
     onVisibility('MAIN', false);
-    assert.strictEqual(Renderer.clients[2].calls.slice(-1)[0][0], 'close');
+    assert.strictEqual(Renderer.clients[clientsBefore + 1].calls.slice(-1)[0][0], 'close');
     app.emit('shutdown');
     console.log('Cluster Logo catalog, textures, renderer lifecycle and controls passed (' + models.length + ' badges).');
 }

@@ -1,0 +1,189 @@
+'use strict';
+
+/**
+ * Display layouts that follow the driving mode: Sport, and Comfort for every calmer mode (Comfort, Eco Pro,
+ * Adaptive, Hybrid, Electric). Sport keeps the app's own settings keys, so a car updated from an older version
+ * keeps its layout as Sport's. Comfort is "same" (Sport's layout), "own" (its values in comfortSetup, over Sport's)
+ * or "hide" (the app's display switches read as off).
+ *
+ *   const profiles = driveProfiles(ctx, { keys: ['x', 'y', 'size', 'hud'], enables: ['hud'] });
+ * options.off gives a switch's value while hidden where false isn't it, e.g. { show: 'off' }.
+ *
+ *   profiles.live   settings for what is drawn: the mode being driven, or the one being edited while the menu is open
+ *   profiles.menu   settings for the menu: the layout chosen with "Settings for"
+ *   profiles.wire(ctx, screens)   the menu rows DM_EDIT, DM_COMFORT and DM_STATUS on those screens
+ *
+ * Both views keep get / set / item / onChange, so code written for ctx.settings takes them unchanged. A change of
+ * driving mode, or of the layout being edited, reaches onChange listeners as the key "_profile".
+ */
+
+const FES = 'de.bmw.infotainment.drivingexcitement.FES';
+const FIELD = 'statusFESVehicleDynamicSwitchHMI';
+const MODES = ['same', 'own', 'hide'];
+const CLOSE_MS = 1500;
+const instances = new WeakMap();
+
+/** 'sport', 'comfort' or null (not a driving mode). Wire numbers as Redline reads them: 1-3 Sport, 15 / 16 / 23
+ * plug-in hybrid Sport, 28 XtraBoost; everything else that is a mode (Comfort, Eco Pro, Adaptive, Hybrid,
+ * Electric, battery control) is Comfort. */
+function driveModeOf(raw) {
+    if (raw === undefined || raw === null) return null;
+    if (typeof raw === 'object') return driveModeOf(raw.actualValueModeDrivingExperience);
+    const n = Number(raw);
+    if (!isNaN(n) && String(raw).trim() !== '') {
+        if ((n >= 1 && n <= 3) || n === 15 || n === 16 || n === 23 || n === 28) return 'sport';
+        return (n >= 4 && n <= 10) || (n >= 17 && n <= 22) ? 'comfort' : null;
+    }
+    const s = String(raw).toUpperCase();
+    if (/SPORT|BOOST/.test(s)) return 'sport';
+    return /COMFORT|ECO|ADAPTIV|HYBRID|ELECTRIC|BATTERY|TRAFFIC/.test(s) ? 'comfort' : null;
+}
+
+function driveProfiles(ctx, options) {
+    const base = ctx.settings;
+    if (instances.has(base)) return instances.get(base);
+    const keys = new Set(options.keys || []);
+    const enables = new Set(options.enables || []);
+    const off = options.off || {};      // what a switch reads while Comfort is hidden, when not false (e.g. { show: 'off' })
+    const listeners = [];
+    let drive = null, raw = null, editing = null, menuOpen = false, sub = null, retry = null, stopped = false;
+
+    const comfortMode = () => MODES.includes(base.get('comfortMode')) ? base.get('comfortMode') : 'same';
+    function store() {
+        try {
+            const v = JSON.parse(base.get('comfortSetup') || '{}');
+            return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+        } catch (e) { return {}; }
+    }
+    function changed() { listeners.forEach(fn => { try { fn('_profile'); } catch (e) { if (ctx.log) ctx.log.error(e); } }); }
+    base.onChange(key => {
+        if (key === 'comfortMode' || key === 'comfortSetup') changed();
+        else if (key === 'driveProfileEdit') changed();
+        else listeners.forEach(fn => { try { fn(key); } catch (e) { if (ctx.log) ctx.log.error(e); } });
+    });
+
+    const activeDrive = () => drive || 'sport';
+    const edited = () => editing || base.get('driveProfileEdit') || activeDrive();
+    const liveProfile = () => menuOpen ? edited() : activeDrive();
+
+    function view(profileOf, forMenu) {
+        const comfort = () => profileOf() === 'comfort';
+        return {
+            get(key) {
+                if (!keys.has(key) || !comfort()) return base.get(key);
+                const mode = comfortMode();
+                if (mode === 'hide' && !forMenu && enables.has(key)) return Object.prototype.hasOwnProperty.call(off, key) ? off[key] : false;
+                if (mode === 'same') return base.get(key);
+                const s = store();
+                return Object.prototype.hasOwnProperty.call(s, key) ? s[key] : base.get(key);
+            },
+            set(key, value) {
+                if (!keys.has(key) || !comfort()) return base.set(key, value);
+                const s = store();
+                if (comfortMode() !== 'own') {
+                    // editing Comfort while it follows Sport (or is hidden) gives it a layout of its own, Sport's copied
+                    for (const k of keys) if (!Object.prototype.hasOwnProperty.call(s, k)) s[k] = base.get(k);
+                }
+                s[key] = value;
+                base.set('comfortSetup', JSON.stringify(s));
+                if (comfortMode() !== 'own') base.set('comfortMode', 'own');
+            },
+            item: key => base.item ? base.item(key) : undefined,
+            onChange: fn => { listeners.push(fn); },
+            profile: profileOf,
+            hidden: () => comfort() && comfortMode() === 'hide',
+        };
+    }
+
+    const live = view(liveProfile, false);
+    const menu = view(edited, true);
+
+    function receive(value) {
+        const m = driveModeOf(value);
+        raw = value && typeof value === 'object' ? value.actualValueModeDrivingExperience : value;
+        // a value that isn't a mode (as the car switches off) keeps the last one
+        if (m && m !== drive) { drive = m; changed(); }
+    }
+    async function attach() {
+        if (stopped || !ctx.signals || !ctx.signals.watch) return;
+        try {
+            sub = await ctx.signals.watch(FES, '1', { [FIELD]: receive }, ctx.log);
+            if (stopped) { if (sub && sub.shutdown) sub.shutdown(); return; }
+            const proxy = sub && sub.proxy;
+            if (proxy && proxy.getValue) Promise.resolve(proxy.getValue(FIELD, 2000)).then(v => { if (v != null) receive(v); }).catch(() => {});
+            if (!proxy && sub && sub.error && !/no SOME\/IP config|native module not available/i.test(String(sub.error))) throw new Error(sub.error);
+        } catch (e) {
+            if (stopped) return;
+            if (ctx.log) ctx.log.warn('driving mode: ' + e);
+            retry = setTimeout(attach, 10000);
+            if (retry.unref) retry.unref();
+        }
+    }
+    if (options.watch !== false) attach();
+    if (ctx.app && ctx.app.on) ctx.app.on('shutdown', () => {
+        stopped = true;
+        clearTimeout(retry);
+        if (sub && sub.shutdown) Promise.resolve(sub.shutdown()).catch(() => {});
+    });
+
+    /** The menu rows on these screens: which layout to edit, what Comfort does, the mode now driven. */
+    function wire(menuCtx, screens) {
+        const { ui } = menuCtx;
+        const t = menuCtx.t || ((en) => en);
+        const pages = screens || ['MAIN'];
+        const open = new Set();
+        ui.onClick('DM_EDIT', ({ row }) => {
+            if (row === 0 || row === 1) { editing = row === 1 ? 'comfort' : 'sport'; base.set('driveProfileEdit', editing); }
+        });
+        ui.onClick('DM_COMFORT', ({ row }) => {
+            if (MODES[row]) {
+                if (MODES[row] === 'own' && !Object.keys(store()).length) {
+                    const s = {};
+                    for (const k of keys) s[k] = base.get(k);
+                    base.set('comfortSetup', JSON.stringify(s));
+                }
+                base.set('comfortMode', MODES[row]);
+            }
+        });
+        // moving between the app's pages closes one and opens the next: the menu counts as closed only after a moment,
+        // so the layout being edited (and the display showing it) stays through the change of page
+        let closing = null;
+        ui.onVisible((screen, visible) => {
+            if (!pages.includes(screen)) return;
+            if (visible) open.add(screen); else open.delete(screen);
+            if (open.size > 0) {
+                clearTimeout(closing);
+                closing = null;
+                if (!menuOpen) {
+                    menuOpen = true;
+                    editing = activeDrive();
+                    base.set('driveProfileEdit', editing);
+                    changed();
+                }
+            } else if (menuOpen && !closing) {
+                closing = setTimeout(() => { closing = null; menuOpen = false; changed(); }, CLOSE_MS);
+                if (closing.unref) closing.unref();
+            }
+        });
+        let last = {};
+        function render(force) {
+            if (force) last = {};
+            const write = (id, value, fn) => { if (last[id] !== value) { last[id] = value; fn(value); } };
+            const e = edited() === 'comfort' ? 1 : 0;
+            write('DM_EDIT', e, v => ui.selected('DM_EDIT', v));
+            write('DM_COMFORT', MODES.indexOf(comfortMode()), v => ui.selected('DM_COMFORT', v));
+            const name = drive === 'comfort' ? t('Comfort', 'Comfort') : drive === 'sport' ? t('Sport', 'Sport') : t('not read yet (Sport)', 'necitit inca (Sport)');
+            let status = t('Driving mode: ', 'Mod de condus: ') + name;
+            if (comfortMode() === 'hide') status += t(' | Hidden in Comfort', ' | Ascuns in Comfort');
+            else if (comfortMode() === 'same') status += t(' | Comfort = Sport', ' | Comfort = Sport');
+            write('DM_STATUS', status, v => ui.text('DM_STATUS', v));
+        }
+        return { render };
+    }
+
+    const api = { live, menu, wire, drive: () => drive, raw: () => raw, receive, driveModeOf };
+    instances.set(base, api);
+    return api;
+}
+
+module.exports = { driveProfiles, driveModeOf, CLOSE_MS };

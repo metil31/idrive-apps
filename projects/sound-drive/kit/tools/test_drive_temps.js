@@ -4,6 +4,16 @@ const assert = require('assert');
 const fs = require('fs');
 const { EventEmitter } = require('events');
 const vm = require('vm');
+const path = require('path');
+const Module = require('module');
+// the app's own modules require the kit as ./kit/... (where the build puts it): point those at the runtime here
+const loadModule = Module._load;
+Module._load = function (request, parent, isMain) {
+    if (request.startsWith('./kit/') && parent && parent.filename && parent.filename.includes(path.join('apps', 'drive_temps'))) {
+        return loadModule.call(this, path.join(__dirname, '../runtime', request.slice(6)), parent, isMain);
+    }
+    return loadModule.call(this, request, parent, isMain);
+};
 const { Temperatures, SENSORS, decode } = require('../../apps/drive_temps/temperature');
 const spec = require('../../apps/drive_temps/app.json');
 

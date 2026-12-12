@@ -23,6 +23,7 @@ const path = require('path');
 const mgu = require('./kit/mgu');
 const Car = require('./kit/car');
 const { menuLanguage } = require('./kit/menu-language');
+const { driveProfiles } = require('./kit/drive-profile');
 const { WazeLimit, chooseWazeLimit } = require('./waze-limit');
 const { LimitPack } = require('./limitpack');
 const { Matcher } = require('./matcher');
@@ -42,6 +43,9 @@ const STILL_MS = 2000;          // standing still (a light, a jam): every 2 s
 const BOOT_WAIT_MS = 5000;      // at start-up, the time the power state has to arrive before the app runs without it
 const VIEW_HOLD_MS = 8000;
 const JUNCTION_DEMO_MS = 90000;
+// what each driving mode keeps of its own (Sport: the settings themselves; Comfort: its own copy)
+const PROFILE = { keys: ['show', 'hudSize', 'hudX', 'hudY', 'clusterSize', 'clusterX', 'clusterY', 'junctionHud', 'junctionCluster'],
+    enables: ['show'], off: { show: 'off' } };
 const ACTIVE = { 7: true, 8: true, 10: true, 12: true };
 const DRIVE_LOG_PER_MIN = 40;   // the drive log's most lines a minute (a road that flips back and forth)
 
@@ -49,7 +53,7 @@ const DRIVE_LOG_PER_MIN = 40;   // the drive log's most lines a minute (a road t
 class Engine {
     constructor(bg) {
         this.log = bg.log;
-        this.settings = bg.settings;
+        this.settings = driveProfiles(bg, PROFILE).live;
         this.signals = bg.signals;
         this.pack = null;               // open only while active
         this.matcher = null;
@@ -81,13 +85,13 @@ class Engine {
         this.junctionDemo = null;
         this.listeners = [];
         this.settings.onChange((k) => {
-            if (k === 'show') this._evaluate();
+            if (k === 'show' || k === '_profile') this._evaluate();
             if (k === 'wazeLimit') this.waze.reset();
             if (/^def/.test(k) && this.matcher) this.matcher.setDefaults(this.defaults());
             if (this.active) {
                 const now = Date.now();
                 if (!this.junctionAvailable()) this.junctionDemo = null;
-                if (k === 'junctionHud' || k === 'junctionCluster' || k === 'show') {
+                if (k === 'junctionHud' || k === 'junctionCluster' || k === 'show' || k === '_profile') {
                     this.junction = null;
                     this.junctions.update(null, null);
                 }
@@ -447,8 +451,10 @@ function mapText(e, t) {
 mgu.run({
     background,
     async start(ctx) {
-        const { ui, settings: s } = ctx;
+        const { ui } = ctx;
+        const profiles = driveProfiles(ctx, PROFILE), s = profiles.menu;
         const language = menuLanguage(ctx), { t } = language;
+        const driveRows = profiles.wire({ ui, t });
         const engine = ctx.background || await background(ctx);
         const done = {};
         const once = (key, value, fn) => { if (done[key] === value) return; done[key] = value; Promise.resolve().then(fn).catch(() => {}); };
@@ -477,7 +483,9 @@ mgu.run({
 
         function render() {
             if (!ui.isVisible('MAIN')) return;
-            if (language.render()) Object.keys(done).forEach(key => delete done[key]);
+            const fresh = language.render();
+            if (fresh) Object.keys(done).forEach(key => delete done[key]);
+            driveRows.render(fresh);
             const show = Math.max(0, SHOW.indexOf(s.get('show'))), over = Math.max(0, OVER.indexOf(String(s.get('overspeed'))));
             const nolim = Math.max(0, NOLIMIT.indexOf(s.get('noLimit')));
             const lim = limitText(engine, t);

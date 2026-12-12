@@ -2,7 +2,7 @@
   "id": "drive_temps",
   "title": "Drive Temps",
   "description": "Engine oil, coolant and gearbox oil temperatures on the HUD or cluster.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -11,6 +11,9 @@
   "autostart": true,
   "requires": {"cluster-render": "0.3.7"},
   "signals": {
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "statusFESVehicleDynamicSwitchHMI": "rs"
+    },
     "de.bmw.infrastructure.VehicleCondition": {"VehicleCondition": "rs"},
     "de.bmw.infotainment.vehicle.CDS": {"_optional": "Engine oil and coolant", "statusEngineTemperature": "rs"},
     "de.bmw.infrastructure.analytics.BasicDataSet": {"_optional": "Gearbox temperature signal", "basicDataSet": "s"},
@@ -30,6 +33,9 @@
       "title": "Drive Temps",
       "items": [
         ["dropdown", "APP_LANGUAGE", "Language", ["English", "Romana"]],
+        ["dropdown","DM_EDIT","Settings for",["Sport","Comfort / Eco / Hybrid"]],
+        ["dropdown","DM_COMFORT","In Comfort",["Same as Sport","Own layout","Hidden"]],
+        ["text","DM_STATUS","Driving mode"],
         ["text", "DT_STATUS", "Status"],
         ["dropdown", "DT_MODE", "Display mode", ["Until warm", "Always"]],
         ["header", "DT_SENSORS", "Temperatures"],
@@ -100,10 +106,16 @@
     {"key": "cold", "label": "Cold engine icon", "type": "bool", "default": false, "hidden": true},
     {"key": "coldSize", "label": "Cold engine icon size", "type": "number", "default": 3, "hidden": true},
     {"key": "coldX", "label": "Cold engine icon X", "type": "number", "default": 0, "hidden": true},
-    {"key": "coldY", "label": "Cold engine icon Y", "type": "number", "default": 0, "hidden": true}
+    {"key": "coldY", "label": "Cold engine icon Y", "type": "number", "default": 0, "hidden": true},
+    {"key":"comfortMode","label":"comfortMode","type":"string","default":"same","hidden":true},
+    {"key":"comfortSetup","label":"comfortSetup","type":"string","default":"{}","hidden":true},
+    {"key":"driveProfileEdit","label":"driveProfileEdit","type":"string","default":"","hidden":true}
   ],
   "config": {
     "menuRomanian": {
+      "DM_EDIT": ["Setari pentru",["Sport","Comfort / Eco / Hybrid"]],
+      "DM_COMFORT": ["In Comfort",["Ca in Sport","Aranjare proprie","Ascuns"]],
+      "DM_STATUS": ["Mod de condus"],
       "APP_LANGUAGE": ["Limba", ["Engleza", "Romana"]],
       "DT_STATUS": ["Stare"],
       "DT_MODE": ["Mod afisare", ["Pana la incalzire", "Mereu"]],

@@ -165,7 +165,8 @@ class Outputs {
                 L = null;
             }
             if (!L) {
-                const ref = cr.image(Object.assign({ target: t, class: 'overlay', z: 20, iw: w.W * TEXTURE_SCALE, ih: w.size * TEXTURE_SCALE, sampling: 'bilinear', opacity: alpha,
+                // on the HUD the top class, over a theme's own HUD; on the cluster the overlays, as before
+                const ref = cr.image(Object.assign({ target: t, class: t === 'hud' ? 'alert' : 'overlay', z: (t === 'hud' ? 900 : 0) + 20, iw: w.W * TEXTURE_SCALE, ih: w.size * TEXTURE_SCALE, sampling: 'bilinear', opacity: alpha,
                     fps: t === 'hud' ? 20 : 4, visible: 1, contend: 0, yield: yld }, place));
                 L = this.layers[t] = { ref, size: w.size, W: w.W, place, key: '', visible: true, yld, alpha };
             } else {
@@ -201,7 +202,8 @@ class Outputs {
         }
         if (!place) return false;
         if (!layer) {
-            const ref = cr.image(Object.assign({ target: surface, class: 'overlay', z: 21, iw: frame.w * TEXTURE_SCALE, ih: size * TEXTURE_SCALE, sampling: 'bilinear', opacity: blend,
+            // on the HUD the top class, over a theme's own HUD; on the cluster the overlays, as before
+            const ref = cr.image(Object.assign({ target: surface, class: surface === 'hud' ? 'alert' : 'overlay', z: (surface === 'hud' ? 900 : 0) + 21, iw: frame.w * TEXTURE_SCALE, ih: size * TEXTURE_SCALE, sampling: 'bilinear', opacity: blend,
                 fps: 20, visible: 1, contend: 0, yield: yld }, place));
             layer = this.layers[key] = { ref, size, place, yld };
         } else if (layer.place.x !== place.x || layer.place.y !== place.y || layer.place.w !== place.w ||

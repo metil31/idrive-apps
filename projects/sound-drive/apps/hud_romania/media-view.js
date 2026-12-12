@@ -126,7 +126,8 @@ class MediaOutput {
         }
         if (!rect) return;
         if (!layer) {
-            const ref = this.client.image(Object.assign({ target, klass: 'overlay', z: 11,
+            // on the HUD the top class, over a theme's own HUD; on the cluster the overlays, as before
+            const ref = this.client.image(Object.assign({ target, klass: cluster ? 'overlay' : 'alert', z: cluster ? 11 : 911,
                 iw: texture.w * texture.scale, ih: texture.h * texture.scale,
                 sampling: cluster ? 'bilinear' : 'nearest', fps: 4, contend: 0, yield: 1 }, rect));
             if (!ref) return;

@@ -90,7 +90,7 @@ try {
     assert.strictEqual(cr.specs.length, 2);
     const spec = cr.specs[0];
     assert.strictEqual(spec.target, 'hud');
-    assert.strictEqual(spec.klass, 'overlay');
+    assert.strictEqual(spec.klass, 'alert', 'the HUD layers draw in the top class, over a theme on the HUD');
     assert.strictEqual(spec.yield, 1);
     assert.strictEqual(spec.iw, spec.w * 2);
     assert.strictEqual(spec.ih, spec.h * 2);

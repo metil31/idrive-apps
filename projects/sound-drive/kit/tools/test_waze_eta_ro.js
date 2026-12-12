@@ -345,7 +345,7 @@ async function testHud() {
     }
     const deps = {
         net, './kit/display-preview': require('../runtime/display-preview'),
-        './kit/menu-language': require('../runtime/menu-language'), './kit/mgu': { run: (value) => { appImpl = value; } },
+        './kit/menu-language': require('../runtime/menu-language'), './kit/drive-profile': require('../runtime/drive-profile'), './kit/mgu': { run: (value) => { appImpl = value; } },
         './kit/watch-retry': require('../runtime/watch-retry'),
         './kit/car': { conditionOf: (n) => n },
         './kit/canvas': { ScaledCanvas: RecordingCanvas },

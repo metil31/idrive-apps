@@ -5,6 +5,7 @@ const { conditionOf } = require('./kit/car');
 const { displayPreview } = require('./kit/display-preview');
 const { menuLanguage } = require('./kit/menu-language');
 const { watchRetry } = require('./kit/watch-retry');
+const { driveProfiles } = require('./kit/drive-profile');
 const { ClusterRender } = require('./cluster_render_client');
 const { plan, draw } = require('./badge');
 const { drawOverlay, overlayPadding } = require('./badge-overlay');
@@ -14,6 +15,8 @@ const SIZES = [14, 18, 22, 26, 30, 34, 38, 44, 50, 56];
 const CONDITION = 'de.bmw.infrastructure.VehicleCondition';
 const DIRECTIONS = [['LEFT', 'x', -10], ['RIGHT', 'x', 10], ['UP', 'y', -10], ['DOWN', 'y', 10]];
 const DEFAULT_SIZE = 4;
+// what each driving mode keeps of its own: Sport's values are the settings themselves, Comfort's are its own
+const PROFILE = { keys: ['enabled', 'logo', 'x', 'y', 'size'], enables: ['enabled'] };
 
 function sizeStep(value) {
     return Number.isInteger(value) && SIZES[value] ? value : DEFAULT_SIZE;
@@ -38,7 +41,9 @@ function selectedLogo(settings, models) {
     return models.has(base) ? base : 'M';
 }
 
-function background({ app, settings, signals, log, spec }) {
+function background(ctx) {
+    const { app, signals, log, spec } = ctx;
+    const settings = driveProfiles(ctx, PROFILE).live;
     const models = new Set([].concat(...catalog(spec).map(item => item[3].slice(1))));
     let ready = false, client, layer, art, master, overlay, lastLogo, stopped = false;
     const demo = displayPreview(signals, log, () => ready && !stopped, refresh);
@@ -114,8 +119,10 @@ function background({ app, settings, signals, log, spec }) {
 }
 
 function start(ctx) {
-    const { ui, app, settings, spec, background: service } = ctx;
+    const { ui, app, spec, background: service } = ctx;
+    const profiles = driveProfiles(ctx, PROFILE), settings = profiles.menu;
     const { t, render: renderLanguage } = menuLanguage(ctx);
+    const driveRows = profiles.wire({ ui, t });
     const groups = catalog(spec);
     const models = new Set([].concat(...groups.map(item => item[3].slice(1))));
     const changes = new Map();
@@ -153,7 +160,9 @@ function start(ctx) {
 
     function render() {
         if (!ui.isVisible('MAIN')) return;
-        if (renderLanguage()) changes.clear();
+        const fresh = renderLanguage();
+        if (fresh) changes.clear();
+        driveRows.render(fresh);
         const logo = selectedLogo(settings, models), enabled = settings.get('enabled');
         const step = sizeStep(settings.get('size'));
         write('CL_ON', enabled, value => ui.checked('CL_ON', value));

@@ -2,7 +2,7 @@
   "id": "waze_eta_ro",
   "title": "Waze ETA iOS",
   "description": "Waze arrival time and maneuvers on the HUD and cluster.",
-  "version": "0.3.11",
+  "version": "0.3.12",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -14,6 +14,9 @@
     "cluster-render": "0.3.7"
   },
   "signals": {
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "statusFESVehicleDynamicSwitchHMI": "rs"
+    },
     "de.bmw.infrastructure.VehicleCondition": {"_optional": "READY state for HUD and cluster overlays", "VehicleCondition": "rs"},
     "de.bmw.infotainment.vehicle.Vehicle2": {"statusCarSpeed2": "rs"}
   },
@@ -25,6 +28,9 @@
       "title": "Waze ETA iOS",
       "items": [
         ["dropdown", "APP_LANGUAGE", "Language", ["English", "Romana"]],
+        ["dropdown","DM_EDIT","Settings for",["Sport","Comfort / Eco / Hybrid"]],
+        ["dropdown","DM_COMFORT","In Comfort",["Same as Sport","Own layout","Hidden"]],
+        ["text","DM_STATUS","Driving mode"],
         ["text", "WE_STATUS", "Status"],
         ["text", "WE_ETA", "Estimated arrival"],
         ["text", "WE_MAP_STATUS", "Cluster status"],
@@ -107,10 +113,16 @@
     {"key": "turnCluster", "label": "Maneuvers on map", "type": "bool", "default": false, "hidden": true},
     {"key": "turnClusterX", "label": "Left / right", "type": "number", "default": 544, "hidden": true},
     {"key": "turnClusterY", "label": "Up / down", "type": "number", "default": 120, "hidden": true},
-    {"key": "turnClusterSize", "label": "Size", "type": "number", "default": 3, "hidden": true}
+    {"key": "turnClusterSize", "label": "Size", "type": "number", "default": 3, "hidden": true},
+    {"key":"comfortMode","label":"comfortMode","type":"string","default":"same","hidden":true},
+    {"key":"comfortSetup","label":"comfortSetup","type":"string","default":"{}","hidden":true},
+    {"key":"driveProfileEdit","label":"driveProfileEdit","type":"string","default":"","hidden":true}
   ],
   "config": {
     "menuRomanian": {
+      "DM_EDIT": ["Setari pentru",["Sport","Comfort / Eco / Hybrid"]],
+      "DM_COMFORT": ["In Comfort",["Ca in Sport","Aranjare proprie","Ascuns"]],
+      "DM_STATUS": ["Mod de condus"],
       "WE_DEMO0": ["Demo sosire"],
       "WE_CL_DEMO0": ["Demo sosire"],
       "WE_TH_DEMO2": ["Demo sens giratoriu"],

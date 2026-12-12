@@ -5,11 +5,19 @@ const { Canvas, ScaledCanvas } = require('./kit/canvas');
 const { conditionOf } = require('./kit/car');
 const { displayPreview } = require('./kit/display-preview');
 const { menuLanguage } = require('./kit/menu-language');
+const { driveProfiles } = require('./kit/drive-profile');
 const { ClusterRender } = require('./cluster_render_client');
 const { startService } = require('./service');
 const { startService: startMedia } = require('./media-service');
 const { wireMenu } = require('./menu');
 const { wireMenu: wireMedia } = require('./media-menu');
+
+// what each driving mode keeps of its own (Sport: the settings themselves; Comfort: its own copy)
+const PROFILE = {
+    keys: ['indicators', 'indicatorX', 'indicatorY', 'indicatorGap', 'eta', 'position', 'mediaEnabled', 'mediaShow', 'mediaAlbumArt',
+        'mediaPositionX', 'mediaPositionY', 'mediaHudSize', 'mediaClusterX', 'mediaClusterY', 'mediaClusterSize'],
+    enables: ['indicators', 'eta', 'mediaEnabled'],
+};
 
 function mediaSettings(settings) {
     const keyOf = key => 'media' + key[0].toUpperCase() + key.slice(1);
@@ -22,7 +30,8 @@ function mediaSettings(settings) {
 }
 
 mgu.run({
-    background(ctx) {
+    background(base) {
+        const ctx = Object.assign({}, base, { settings: driveProfiles(base, PROFILE).live });
         let hud, media;
         const preview = displayPreview(ctx.signals, ctx.log, () => hud && hud.state.awake, () => {
             hud.tick();
@@ -38,7 +47,9 @@ mgu.run({
 
     start(ctx) {
         const { background, ui } = ctx;
+        const profiles = driveProfiles(ctx, PROFILE), settings = profiles.menu;
         const language = menuLanguage(ctx);
+        const driveRows = profiles.wire({ ui, t: language.t }, ['MAIN', 'HUD_MEDIA', 'HUD_IND', 'HUD_ETA']);
         const preview = background && background.preview;
         const pages = { HUD_MEDIA: ['HR_OPEN_MEDIA', 'MR'], HUD_IND: ['HR_OPEN_IND', 'HR_IND'],
             HUD_ETA: ['HR_OPEN_ETA', 'HR_ETA'] };
@@ -53,9 +64,9 @@ mgu.run({
             write('text', prefix + '_DEMO_STATUS', preview && preview.current() ? t('Demo active', 'Demo activ') :
                 t('Demo requires READY and standstill', 'Demo disponibil in READY cu masina oprita'));
         };
-        wireMenu(Object.assign({}, ctx, { background: background && background.hud, language, preview, renderDemo }));
+        wireMenu(Object.assign({}, ctx, { settings, background: background && background.hud, language, preview, renderDemo, driveRows }));
         wireMedia(Object.assign({}, ctx, {
-            background: background && background.media, settings: mediaSettings(ctx.settings), language, preview, renderDemo,
+            background: background && background.media, settings: mediaSettings(settings), language, preview, renderDemo,
         }));
     },
 });

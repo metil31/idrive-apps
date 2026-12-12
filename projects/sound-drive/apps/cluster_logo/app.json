@@ -2,7 +2,7 @@
   "id": "cluster_logo",
   "title": "Cluster Logo",
   "description": "Adjustable satin-silver M badges on the full iDrive 7 instrument cluster.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -15,6 +15,9 @@
     "cluster-render": "0.3.7"
   },
   "signals": {
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "statusFESVehicleDynamicSwitchHMI": "rs"
+    },
     "de.bmw.infrastructure.VehicleCondition": {
       "VehicleCondition": "rs"
     },
@@ -30,6 +33,9 @@
       "title": "Cluster Logo",
       "items": [
         ["dropdown","APP_LANGUAGE","Language",["English","Romana"]],
+        ["dropdown","DM_EDIT","Settings for",["Sport","Comfort / Eco / Hybrid"]],
+        ["dropdown","DM_COMFORT","In Comfort",["Same as Sport","Own layout","Hidden"]],
+        ["text","DM_STATUS","Driving mode"],
         ["checkbox","CL_ON","Show on cluster"],
         ["dropdown","CL_MODEL0","BMW M",["Select logo","M","M1","M2","M3","M4","M5","M6","M8","X3 M","X4 M","X5 M","X6 M","XM","Z3 M","Z4 M"]],
         ["dropdown","CL_MODEL1","M Performance",["Select logo","M35i","M40i","M40d","M50","M50i","M50d","M60","M60i","M60e","M70","M135","M135i","M140i","M235","M235i","M240i","M340i","M340d","M350","M440i","M440d","M550i","M550d","M760i","M760Li","M760e","M850i","X1 M35i","X2 M35i","X3 M40i","X3 M40d","X3 M50","X4 M40i","X4 M40d","X5 M50i","X5 M50d","X5 M60i","X5 M60e","X6 M50i","X6 M50d","X6 M60i","X7 M50i","X7 M50d","X7 M60i","Z4 M40i"]],
@@ -54,10 +60,16 @@
     {"key":"logo","label":"logo","type":"string","default":"M","hidden":true},
     {"key":"x","label":"x","type":"number","default":0,"hidden":true},
     {"key":"y","label":"y","type":"number","default":0,"hidden":true},
-    {"key":"size","label":"size","type":"number","default":4,"hidden":true}
+    {"key":"size","label":"size","type":"number","default":4,"hidden":true},
+    {"key":"comfortMode","label":"comfortMode","type":"string","default":"same","hidden":true},
+    {"key":"comfortSetup","label":"comfortSetup","type":"string","default":"{}","hidden":true},
+    {"key":"driveProfileEdit","label":"driveProfileEdit","type":"string","default":"","hidden":true}
   ],
   "config": {
     "menuRomanian": {
+      "DM_EDIT": ["Setari pentru",["Sport","Comfort / Eco / Hybrid"]],
+      "DM_COMFORT": ["In Comfort",["Ca in Sport","Aranjare proprie","Ascuns"]],
+      "DM_STATUS": ["Mod de condus"],
       "APP_LANGUAGE": ["Limba",["Engleza","Romana"]],
       "CL_ON": ["Afiseaza pe bord"],
       "CL_STATUS": ["Stare"],

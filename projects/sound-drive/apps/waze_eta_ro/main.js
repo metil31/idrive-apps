@@ -8,6 +8,7 @@ const { ClusterRender } = require('./cluster_render_client');
 const { PANEL, CENTER, ORIGIN, hasPanel } = require('./kit/cluster-panel');
 const { displayPreview } = require('./kit/display-preview');
 const { menuLanguage } = require('./kit/menu-language');
+const { driveProfiles } = require('./kit/drive-profile');
 const { watchRetry } = require('./kit/watch-retry');
 
 const SOCKET = '/run/waze-eta-reader/control.sock';
@@ -24,6 +25,8 @@ const PARTS = [
     { row: 'WE_TH', enabled: 'turnHud', keys: ['turnHudX', 'turnHudY', 'turnHudSize'], base: [415, 185], target: 'hud', w: 118, h: 44, turn: true },
     { row: 'WE_TC', enabled: 'turnCluster', keys: ['turnClusterX', 'turnClusterY', 'turnClusterSize'], base: [544, 120], target: 'panel', w: 138, h: 56, turn: true },
 ];
+// what each driving mode keeps of its own (Sport: the settings themselves; Comfort: its own copy)
+const PROFILE = { keys: [].concat(...PARTS.map(part => [part.enabled].concat(part.keys))), enables: PARTS.map(part => part.enabled) };
 const MOVES = { LEFT: [0, -10], RIGHT: [0, 10], UP: [1, -10], DOWN: [1, 10] };
 const STATUS = {
     idle: ['Waiting for reader', 'Asteapta cititorul'], hidden: ['Waiting for CarPlay', 'Asteapta ecranul CarPlay'],
@@ -235,7 +238,9 @@ function glassFrame(part, value, previous) {
     };
 }
 
-function background({ app, settings, signals, log }) {
+function background(ctx) {
+    const { app, signals, log } = ctx;
+    const settings = driveProfiles(ctx, PROFILE).live;
     let data = { code: 'idle' }, pending = false, ready = false, stopped = false, leased = false;
     let client, connected = false;
     const layers = new Map();
@@ -279,7 +284,8 @@ function background({ app, settings, signals, log }) {
             const shape = JSON.stringify(rect);
             if (!layer) {
                 const scale = isClusterEta(part) ? GLASS_SCALE : TEXTURE_SCALE;
-                const ref = client.image(Object.assign({ target, klass: 'overlay', z: part.turn ? 13 : 12,
+                // on the HUD the top class, over a theme's own HUD; on the cluster the overlays, as before
+                const ref = client.image(Object.assign({ target, klass: target === 'hud' ? 'alert' : 'overlay', z: (target === 'hud' ? 900 : 0) + (part.turn ? 13 : 12),
                     iw: part.w * scale, ih: part.h * scale, sampling: 'bilinear', fps: 2, contend: 0, yield: 1 }, rect));
                 if (!ref) continue;
                 layers.set(part, layer = { ref, target, shape });
@@ -332,8 +338,10 @@ function background({ app, settings, signals, log }) {
 }
 
 function start(ctx) {
-    const { app, ui, settings, background } = ctx;
+    const { app, ui, background } = ctx;
+    const profiles = driveProfiles(ctx, PROFILE), settings = profiles.menu;
     const language = menuLanguage(ctx), { t } = language;
+    const driveRows = profiles.wire({ ui, t });
     const samples = PARTS.map(part => (part.turn ? DEMO_TURNS : [DEMO_ETA]).map(value => ({ part, value })));
     const selected = () => background && background.preview.selected();
     const adjustable = part => settings.get(part.enabled) || selected() && selected().part === part;
@@ -367,7 +375,9 @@ function start(ctx) {
     function render() {
         if (!ui.isVisible('MAIN')) return;
         const state = background ? background.snapshot() : { data: {}, ready: false };
-        if (language.render()) shown.clear();
+        const fresh = language.render();
+        if (fresh) shown.clear();
+        driveRows.render(fresh);
         const { data } = state;
         const detail = DETAILS[data.captureDetail];
         const diagnostic = detail ? t(...detail) : String(data.captureDetail || '').replace(/^exit:/, t('Code ', 'Cod ')).replace(' bytes', t(' bytes', ' octeti'));

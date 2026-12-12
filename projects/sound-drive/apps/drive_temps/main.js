@@ -5,6 +5,10 @@ const { conditionOf } = require('./kit/car');
 const { ScaledCanvas } = require('./kit/canvas');
 const { displayPreview } = require('./kit/display-preview');
 const { menuLanguage } = require('./kit/menu-language');
+const { driveProfiles } = require('./kit/drive-profile');
+// what each driving mode keeps of its own (Sport: the settings themselves; Comfort: its own copy)
+const PROFILE = { keys: ['hud', 'hudLayout', 'hudX', 'hudY', 'hudSize', 'cluster', 'clusterLayout', 'clusterX', 'clusterY',
+    'clusterSize', 'cold', 'coldSize', 'coldX', 'coldY'], enables: ['hud', 'cluster', 'cold'] };
 const { ReadOnlyDiag } = require('./kit/readonly-diag');
 const { watchRetry } = require('./kit/watch-retry');
 const { ClusterRender } = require('./cluster_render_client');
@@ -64,7 +68,9 @@ function renderCard(readings, romanian, layout = LAYOUTS.horizontal) {
     return Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength);
 }
 
-function background({ app, settings, signals, log }) {
+function background(ctx) {
+    const { app, signals, log } = ctx;
+    const settings = driveProfiles(ctx, PROFILE).live;
     const readings = new Temperatures(), layers = new Map();
     let ready = false, stopped = false, cycle = 0, client, connected = false, link, ticking, pollAt = 0;
     let egsUnsupported = false, egsPending = false, iconPixels;
@@ -108,7 +114,8 @@ function background({ app, settings, signals, log }) {
                 client.drop(layer.ref); layers.delete(surface); layer = null;
             }
             if (!layer) {
-                const ref = client.image(Object.assign({ target: surface, klass: 'overlay', z: 14,
+                // on the HUD the top class, over a theme's own HUD; on the cluster the overlays, as before
+                const ref = client.image(Object.assign({ target: surface, klass: surface === 'hud' ? 'alert' : 'overlay', z: (surface === 'hud' ? 900 : 0) + 14,
                     iw: layout.w * SCALE, ih: layout.h * SCALE, sampling: 'bilinear', fps: 2, contend: 0, yield: 1 }, rect));
                 if (!ref) continue;
                 layer = { ref, at, layoutKey };
@@ -227,8 +234,10 @@ function background({ app, settings, signals, log }) {
 }
 
 function start(ctx) {
-    const { ui, app, settings, background: service } = ctx;
+    const { ui, app, background: service } = ctx;
+    const profiles = driveProfiles(ctx, PROFILE), settings = profiles.menu;
     const { t, render: renderLanguage } = menuLanguage(ctx);
+    const driveRows = profiles.wire({ ui, t });
     const changes = new Map();
     function write(key, value, apply) { if (changes.get(key) !== value) { changes.set(key, value); apply(value); } }
     const select = (id, key, values) => ui.onClick(id, ({ row }) => {
@@ -269,7 +278,9 @@ function start(ctx) {
 
     function render() {
         if (!ui.isVisible('MAIN')) return;
-        if (renderLanguage()) changes.clear();
+        const fresh = renderLanguage();
+        if (fresh) changes.clear();
+        driveRows.render(fresh);
         const state = service && service.snapshot();
         const status = service && service.preview.current() ? t('Demo active', 'Demo activ') :
             !state || !state.ready ? t('Waiting for READY', 'Asteapta READY') :

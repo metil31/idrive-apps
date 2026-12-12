@@ -144,7 +144,7 @@ async function verify() {
         ready({ statusConditionVehicle: 'FAHREN' });
         assert.deepStrictEqual(service.track(), song);
         const cr = clients[0];
-        assert.deepStrictEqual([cr.spec.x, cr.spec.y, cr.spec.yield, cr.spec.klass, cr.spec.w, cr.spec.iw], [300, 322, 1, 'overlay', 200, 200]);
+        assert.deepStrictEqual([cr.spec.x, cr.spec.y, cr.spec.yield, cr.spec.klass, cr.spec.w, cr.spec.iw], [300, 322, 1, 'alert', 200, 200]);
         assert.ok(cr.frames[0].some((pixel, i) => i % 4 === 3 && i >= 27 * 200 * 4 && pixel > 0));
         values.positionX = -120;
         values.positionY = 200;

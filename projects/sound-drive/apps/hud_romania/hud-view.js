@@ -4,6 +4,8 @@ const TEXTURE_SCALE = 2;
 const WIDTH = 410, HEIGHT = 64;
 const Y = { high: 122, middle: 186, low: 252 };
 const ARROW_W = 40, ARROW_H = 30;
+// the HUD's top class: a theme that takes the HUD (its own HUD in Sport) draws in the classes below, so ours stay over it
+const HUD_CLASS = 'alert', HUD_Z = 900;
 
 function drawArrow(cv, direction, color) {
     const mirror = direction === 'left' ? -1 : 1;
@@ -23,6 +25,18 @@ class HudOutput {
         this.client = null;
         this.layers = {};
         this.ready = false;
+        this.states = {};       // the renderer's word on each of our layers: shown, waiting, suspended ...
+    }
+
+    /** The least visible state among our layers on screen, with its reason: { state, reason } or null. */
+    layerState() {
+        const order = ['error', 'suspended', 'waiting', 'stalled'];
+        const live = Object.keys(this.layers).map(name => this.states[this.layers[name].ref]).filter(Boolean);
+        for (const state of order) {
+            const hit = live.find(entry => entry.state === state);
+            if (hit) return hit;
+        }
+        return live.length ? { state: 'shown', reason: '' } : null;
     }
 
     update(view, settings) {
@@ -36,7 +50,8 @@ class HudOutput {
                 Object.keys(this.layers).forEach((name) => { this.layers[name].key = null; });
                 this.update(this.last.view, this.last.settings);
             });
-            c.on('disconnected', () => { this.ready = false; });
+            c.on('disconnected', () => { this.ready = false; this.states = {}; });
+            c.on('layer', (ref, state, reason) => { if (c === this.client) this.states[ref] = { state, reason: reason || '' }; });
             c.connect();
         }
         if (!this.ready) return;
@@ -64,7 +79,7 @@ class HudOutput {
     render(name, x, y, w, h, key, draw) {
         let layer = this.layers[name];
         if (!layer) {
-            const ref = this.client.image({ target: 'hud', klass: 'overlay', z: name === 'eta' ? 12 : 13,
+            const ref = this.client.image({ target: 'hud', klass: HUD_CLASS, z: HUD_Z + (name === 'eta' ? 12 : 13),
                 x, y, w, h, iw: w * TEXTURE_SCALE, ih: h * TEXTURE_SCALE, sampling: 'bilinear', fps: 4, yield: 1 });
             if (!ref) return;
             layer = this.layers[name] = { ref, x, y, key: null };
@@ -83,6 +98,7 @@ class HudOutput {
     drop(name) {
         if (!this.layers[name]) return;
         this.client.drop(this.layers[name].ref);
+        delete this.states[this.layers[name].ref];
         delete this.layers[name];
     }
 
@@ -92,7 +108,8 @@ class HudOutput {
         this.client.close();
         this.client = null;
         this.ready = false;
+        this.states = {};
     }
 }
 
-module.exports = { HudOutput };
+module.exports = { HudOutput, HUD_CLASS, HUD_Z };

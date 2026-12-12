@@ -53,7 +53,7 @@ function startService(ctx, deps) {
         },
     });
     settings.onChange(key => {
-        if ((key === 'mediaEnabled' || key === 'enabled') && awake && settings.get('enabled')) media.refresh();
+        if ((key === 'mediaEnabled' || key === 'enabled' || key === '_profile') && awake && settings.get('enabled')) media.refresh();
         tick();
     });
     const stop = () => {

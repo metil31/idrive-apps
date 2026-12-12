@@ -10,7 +10,18 @@ const MOVES = { LEFT: ['indicatorX', -10], RIGHT: ['indicatorX', 10], UP: ['indi
 const CHOICES = { HR_ETA_POSITION: ['position', ['high', 'middle', 'low']], HR_BRIGHTNESS: ['brightness', ['dim', 'normal']] };
 const LABELS = { left: ['Left', 'Stanga'], right: ['Right', 'Dreapta'], both: ['Hazards', 'Avarii'], off: ['Indicators inactive', 'Semnalizari inactive'] };
 
-function wireMenu({ app, ui, settings, background, language, preview, renderDemo = () => {} }) {
+/** The HUD renderer row: connected, and what the renderer says of our layers when they aren't seen
+ * (under another app's exclusive layer, or waiting for a scene another app put on the HUD). */
+function rendererText(s, t) {
+    if (!s || !s.out.ready) return t('Waiting for HUD', 'HUD in asteptare');
+    const layer = s.out.layerState ? s.out.layerState() : null;
+    if (layer && layer.state === 'suspended') return t('HUD: hidden under another app', 'HUD: ascuns sub alta aplicatie');
+    if (layer && layer.state === 'waiting') return t('HUD: waiting', 'HUD: in asteptare') + (layer.reason ? ' · ' + layer.reason : '');
+    if (layer && layer.state === 'error') return t('HUD: refused', 'HUD: refuzat') + (layer.reason ? ' · ' + layer.reason : '');
+    return t('HUD renderer connected', 'Renderer HUD conectat');
+}
+
+function wireMenu({ app, ui, settings, background, language, preview, renderDemo = () => {}, driveRows }) {
     const { t } = language;
     const canAdjust = () => !!settings.get('indicators') || !!(preview && preview.selected() === 'indicators');
     ui.onClick('HR_IND_DEMO', () => { if (preview) preview.toggle('indicators'); render(); });
@@ -35,10 +46,10 @@ function wireMenu({ app, ui, settings, background, language, preview, renderDemo
     function render() {
         const s = background;
         if (ui.isVisible('MAIN')) {
-            language.render('MAIN');
+            const fresh = language.render('MAIN');
+            if (driveRows) driveRows.render(fresh);
             selected('HR_BRIGHTNESS');
-            write('text', 'HR_RENDERER', s && s.out.ready ? t('HUD renderer connected', 'Renderer HUD conectat') :
-                t('Waiting for HUD', 'HUD in asteptare'));
+            write('text', 'HR_RENDERER', rendererText(s, t));
         }
         if (ui.isVisible('HUD_IND')) {
             if (language.render('HUD_IND')) drawn.clear();
