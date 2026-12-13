@@ -2,7 +2,7 @@
   "id": "hud_romania",
   "title": "Metil's HUD Apps",
   "description": "Turn signals and CarPlay arrival on HUD, plus media on HUD and the instrument cluster.",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -40,8 +40,8 @@
         ["button", "HR_OPEN_IND", "Turn signals"],
         ["button", "HR_OPEN_ETA", "Native CarPlay ETA"],
         ["dropdown", "APP_LANGUAGE", "Language", ["English", "Romana"]],
-        ["dropdown","DM_EDIT","Settings for",["Sport","Comfort / Eco / Hybrid"]],
-        ["dropdown","DM_COMFORT","In Comfort",["Same as Sport","Own layout","Hidden"]],
+        ["dropdown","DM_EDIT","Settings for",["XtraBoost","Comfort / other modes"]],
+        ["dropdown","DM_COMFORT","In Comfort",["Same as XtraBoost","Own layout","Hidden"]],
         ["text","DM_STATUS","Driving mode"],
         ["dropdown", "HR_BRIGHTNESS", "Brightness", ["Dim", "Normal"]],
         ["text", "HR_RENDERER", "Connecting to HUD"]
@@ -183,8 +183,8 @@
   ],
   "config": {
     "menuRomanian": {
-      "DM_EDIT": ["Setari pentru",["Sport","Comfort / Eco / Hybrid"]],
-      "DM_COMFORT": ["In Comfort",["Ca in Sport","Aranjare proprie","Ascuns"]],
+      "DM_EDIT": ["Setari pentru",["XtraBoost","Comfort / restul modurilor"]],
+      "DM_COMFORT": ["In Comfort",["Ca in XtraBoost","Aranjare proprie","Ascuns"]],
       "DM_STATUS": ["Mod de condus"],
       "HR_OPEN_MEDIA": ["Media"],
       "HR_OPEN_IND": ["Semnalizari"],

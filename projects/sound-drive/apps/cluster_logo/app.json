@@ -2,7 +2,7 @@
   "id": "cluster_logo",
   "title": "Cluster Logo",
   "description": "Adjustable satin-silver M badges on the full iDrive 7 instrument cluster.",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -33,8 +33,8 @@
       "title": "Cluster Logo",
       "items": [
         ["dropdown","APP_LANGUAGE","Language",["English","Romana"]],
-        ["dropdown","DM_EDIT","Settings for",["Sport","Comfort / Eco / Hybrid"]],
-        ["dropdown","DM_COMFORT","In Comfort",["Same as Sport","Own layout","Hidden"]],
+        ["dropdown","DM_EDIT","Settings for",["XtraBoost","Comfort / other modes"]],
+        ["dropdown","DM_COMFORT","In Comfort",["Same as XtraBoost","Own layout","Hidden"]],
         ["text","DM_STATUS","Driving mode"],
         ["checkbox","CL_ON","Show on cluster"],
         ["dropdown","CL_MODEL0","BMW M",["Select logo","M","M1","M2","M3","M4","M5","M6","M8","X3 M","X4 M","X5 M","X6 M","XM","Z3 M","Z4 M"]],
@@ -67,8 +67,8 @@
   ],
   "config": {
     "menuRomanian": {
-      "DM_EDIT": ["Setari pentru",["Sport","Comfort / Eco / Hybrid"]],
-      "DM_COMFORT": ["In Comfort",["Ca in Sport","Aranjare proprie","Ascuns"]],
+      "DM_EDIT": ["Setari pentru",["XtraBoost","Comfort / restul modurilor"]],
+      "DM_COMFORT": ["In Comfort",["Ca in XtraBoost","Aranjare proprie","Ascuns"]],
       "DM_STATUS": ["Mod de condus"],
       "APP_LANGUAGE": ["Limba",["Engleza","Romana"]],
       "CL_ON": ["Afiseaza pe bord"],

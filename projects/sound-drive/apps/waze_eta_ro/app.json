@@ -2,7 +2,7 @@
   "id": "waze_eta_ro",
   "title": "Waze ETA iOS",
   "description": "Waze arrival time and maneuvers on the HUD and cluster.",
-  "version": "0.3.13",
+  "version": "0.3.14",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -28,8 +28,8 @@
       "title": "Waze ETA iOS",
       "items": [
         ["dropdown", "APP_LANGUAGE", "Language", ["English", "Romana"]],
-        ["dropdown","DM_EDIT","Settings for",["Sport","Comfort / Eco / Hybrid"]],
-        ["dropdown","DM_COMFORT","In Comfort",["Same as Sport","Own layout","Hidden"]],
+        ["dropdown","DM_EDIT","Settings for",["XtraBoost","Comfort / other modes"]],
+        ["dropdown","DM_COMFORT","In Comfort",["Same as XtraBoost","Own layout","Hidden"]],
         ["text","DM_STATUS","Driving mode"],
         ["text", "WE_STATUS", "Status"],
         ["text", "WE_ETA", "Estimated arrival"],
@@ -120,8 +120,8 @@
   ],
   "config": {
     "menuRomanian": {
-      "DM_EDIT": ["Setari pentru",["Sport","Comfort / Eco / Hybrid"]],
-      "DM_COMFORT": ["In Comfort",["Ca in Sport","Aranjare proprie","Ascuns"]],
+      "DM_EDIT": ["Setari pentru",["XtraBoost","Comfort / restul modurilor"]],
+      "DM_COMFORT": ["In Comfort",["Ca in XtraBoost","Aranjare proprie","Ascuns"]],
       "DM_STATUS": ["Mod de condus"],
       "WE_DEMO0": ["Demo sosire"],
       "WE_CL_DEMO0": ["Demo sosire"],

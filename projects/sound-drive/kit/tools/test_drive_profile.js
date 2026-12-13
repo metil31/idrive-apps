@@ -14,8 +14,9 @@ assert.strictEqual(fs.readFileSync(path.join(__dirname, '../runtime/drive-profil
     fs.readFileSync(path.join(__dirname, '../../../speed-limit/kit/runtime/drive-profile.js'), 'utf8'), 'both kits carry the same drive-profile.js');
 
 // driving modes as the car sends them
-for (const [raw, mode] of [[1, 'sport'], [2, 'sport'], [3, 'sport'], [28, 'sport'], [15, 'sport'], [4, 'comfort'], [5, 'comfort'],
-    [7, 'comfort'], [10, 'comfort'], [17, 'comfort'], [22, 'comfort'], ['SPORT_DYNAMIC', 'sport'], ['ECO_PRO_EFFICIENT', 'comfort'],
+// only XtraBoost uses the 'sport' layout; Sport, Sport+ and every calmer mode use Comfort's
+for (const [raw, mode] of [[28, 'sport'], ['XTRABOOST', 'sport'], [1, 'comfort'], [2, 'comfort'], [3, 'comfort'], [15, 'comfort'], [4, 'comfort'], [5, 'comfort'],
+    [7, 'comfort'], [10, 'comfort'], [17, 'comfort'], [22, 'comfort'], ['SPORT_DYNAMIC', 'comfort'], ['ECO_PRO_EFFICIENT', 'comfort'],
     ['COMFORT', 'comfort'], ['HYBRID', 'comfort'], [0, null], [63, null], [null, null], [{ actualValueModeDrivingExperience: 4 }, 'comfort']]) {
     assert.strictEqual(driveModeOf(raw), mode, 'mode ' + JSON.stringify(raw));
 }
@@ -56,7 +57,9 @@ async function main() {
     assert.strictEqual(p.menu.get('hud'), true);
     assert.strictEqual(p.live.get('x'), 10);
     hooks.statusFESVehicleDynamicSwitchHMI({ actualValueModeDrivingExperience: 'SPORT_DYNAMIC' });
-    assert.strictEqual(p.live.get('hud'), true, 'Sport stays shown');
+    assert.strictEqual(p.live.get('hud'), false, 'Sport uses the Comfort layout');
+    hooks.statusFESVehicleDynamicSwitchHMI({ actualValueModeDrivingExperience: 28 });
+    assert.strictEqual(p.live.get('hud'), true, 'XtraBoost stays shown');
 
     // the menu: rows, editing Comfort gives it a layout of its own, Sport is untouched
     const clicks = {}, out = {};
@@ -71,7 +74,7 @@ async function main() {
     visible('MAIN', true);
     rows.render(true);
     assert.deepStrictEqual([out.DM_EDIT, out.DM_COMFORT], [0, 2], 'editing the mode driven (Sport), Comfort hidden');
-    assert.ok(/Driving mode: Sport/.test(out.DM_STATUS) && /Hidden in Comfort/.test(out.DM_STATUS), out.DM_STATUS);
+    assert.ok(/Driving mode: XtraBoost \(28\)/.test(out.DM_STATUS) && /Hidden in Comfort/.test(out.DM_STATUS), out.DM_STATUS);
     clicks.DM_EDIT({ row: 1 });
     assert.strictEqual(p.live.get('hud'), false, 'while the menu edits Comfort the display shows Comfort (hidden)');
     p.menu.set('x', 50);

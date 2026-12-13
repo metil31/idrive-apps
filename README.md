@@ -14,23 +14,23 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 
 | App | Current version | Function |
 | --- | --- | --- |
-| **Metil's HUD Apps** | 0.2.7 | Turn signals, native CarPlay ETA, and now-playing information |
-| **Waze ETA iOS** | 0.3.13 | Waze ETA, turns, roundabout exit number, lane guidance and forks |
-| **Speed Limit Romania** | 1.3.4 | Offline speed limits, cameras and priority signs, with Waze preferred when confirmed |
-| **Cluster Logo** | 0.1.5 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa |
-| **Drive Temps** | 0.1.3 | Temperatures on the HUD and cluster, plus a cold-engine icon on the cluster |
+| **Metil's HUD Apps** | 0.2.8 | Turn signals, native CarPlay ETA, and now-playing information |
+| **Waze ETA iOS** | 0.3.14 | Waze ETA, turns, roundabout exit number, lane guidance and forks |
+| **Speed Limit Romania** | 1.3.5 | Offline speed limits, cameras and priority signs, with Waze preferred when confirmed |
+| **Cluster Logo** | 0.1.6 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa |
+| **Drive Temps** | 0.1.4 | Temperatures on the HUD and cluster, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
 | **Waze CarPlay Reader** | 0.3.3 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
 
 ## Driving modes
 
-Cluster Logo, Drive Temps, Metil's HUD Apps, Speed Limit Romania and Waze ETA iOS keep two layouts: **Sport** (Sport, Sport+ and XtraBoost) and **Comfort** (Comfort, Eco Pro, Adaptive, Hybrid and Electric). Each app's first page has three rows:
+Cluster Logo, Drive Temps, Metil's HUD Apps, Speed Limit Romania and Waze ETA iOS keep two layouts: **XtraBoost**, and **Comfort** for every other mode (Sport, Sport+, Comfort, Eco Pro, Adaptive, Hybrid and Electric). Each app's first page has three rows:
 
-- **Settings for** chooses the layout the menu edits. While the menu is open, the HUD and cluster show that layout, so you can place items for Comfort while driving in Sport.
-- **In Comfort** is **Same as Sport**, **Own layout** or **Hidden**. Moving or resizing anything while Comfort is selected gives Comfort its own layout, starting from Sport's.
-- **Driving mode** shows the mode the car reports.
+- **Settings for** chooses the layout the menu edits. While the menu is open, the HUD and cluster show that layout, so you can place items for Comfort while XtraBoost is on.
+- **In Comfort** is **Same as XtraBoost**, **Own layout** or **Hidden**. Moving or resizing anything while Comfort is selected gives Comfort its own layout, starting from XtraBoost's.
+- **Driving mode** shows the layout in use and the value the car reports for the mode.
 
-Settings saved before this update become the Sport layout, and Comfort starts as Same as Sport.
+Settings saved before driving-mode layouts existed became the XtraBoost layout, and Comfort starts as Same as XtraBoost.
 
 On the HUD, these apps draw in the renderer's top layer class, so a theme that brings its own HUD in one driving mode does not cover them. They never use an exclusive layer or take the HUD from another app. If an item is still hidden, **Metil's HUD Apps** reports the reason in its HUD renderer row.
 

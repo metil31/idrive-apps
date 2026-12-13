@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Display layouts that follow the driving mode: Sport, and Comfort for every calmer mode (Comfort, Eco Pro,
- * Adaptive, Hybrid, Electric). Sport keeps the app's own settings keys, so a car updated from an older version
- * keeps its layout as Sport's. Comfort is "same" (Sport's layout), "own" (its values in comfortSetup, over Sport's)
+ * Display layouts that follow the driving mode: XtraBoost (kept under the name 'sport'), and Comfort for every other
+ * mode (Sport, Sport+, Comfort, Eco Pro, Adaptive, Hybrid, Electric). The XtraBoost layout keeps the app's own settings keys, so a car updated from an older version
+ * keeps its layout as XtraBoost's. Comfort is "same" (Sport's layout), "own" (its values in comfortSetup, over Sport's)
  * or "hide" (the app's display switches read as off).
  *
  *   const profiles = driveProfiles(ctx, { keys: ['x', 'y', 'size', 'hud'], enables: ['hud'] });
@@ -23,20 +23,20 @@ const MODES = ['same', 'own', 'hide'];
 const CLOSE_MS = 1500;
 const instances = new WeakMap();
 
-/** 'sport', 'comfort' or null (not a driving mode). Wire numbers as Redline reads them: 1-3 Sport, 15 / 16 / 23
- * plug-in hybrid Sport, 28 XtraBoost; everything else that is a mode (Comfort, Eco Pro, Adaptive, Hybrid,
- * Electric, battery control) is Comfort. */
+/** 'sport' (the XtraBoost layout), 'comfort' or null (not a driving mode). Wire numbers as Redline reads them:
+ * 28 XtraBoost; 1-3 Sport, 15 / 16 / 23 plug-in hybrid Sport and every calmer mode (Comfort, Eco Pro, Adaptive,
+ * Hybrid, Electric, battery control) use Comfort's layout. */
 function driveModeOf(raw) {
     if (raw === undefined || raw === null) return null;
     if (typeof raw === 'object') return driveModeOf(raw.actualValueModeDrivingExperience);
     const n = Number(raw);
     if (!isNaN(n) && String(raw).trim() !== '') {
-        if ((n >= 1 && n <= 3) || n === 15 || n === 16 || n === 23 || n === 28) return 'sport';
-        return (n >= 4 && n <= 10) || (n >= 17 && n <= 22) ? 'comfort' : null;
+        if (n === 28) return 'sport';
+        return (n >= 1 && n <= 10) || (n >= 15 && n <= 23) ? 'comfort' : null;
     }
     const s = String(raw).toUpperCase();
-    if (/SPORT|BOOST/.test(s)) return 'sport';
-    return /COMFORT|ECO|ADAPTIV|HYBRID|ELECTRIC|BATTERY|TRAFFIC/.test(s) ? 'comfort' : null;
+    if (/BOOST/.test(s)) return 'sport';
+    return /SPORT|COMFORT|ECO|ADAPTIV|HYBRID|ELECTRIC|BATTERY|TRAFFIC/.test(s) ? 'comfort' : null;
 }
 
 function driveProfiles(ctx, options) {
@@ -172,10 +172,11 @@ function driveProfiles(ctx, options) {
             const e = edited() === 'comfort' ? 1 : 0;
             write('DM_EDIT', e, v => ui.selected('DM_EDIT', v));
             write('DM_COMFORT', MODES.indexOf(comfortMode()), v => ui.selected('DM_COMFORT', v));
-            const name = drive === 'comfort' ? t('Comfort', 'Comfort') : drive === 'sport' ? t('Sport', 'Sport') : t('not read yet (Sport)', 'necitit inca (Sport)');
-            let status = t('Driving mode: ', 'Mod de condus: ') + name;
+            const name = drive === 'comfort' ? t('Comfort', 'Comfort') : drive === 'sport' ? 'XtraBoost' : t('not read yet (XtraBoost)', 'necitit inca (XtraBoost)');
+            // the car's own value next to it, so a mode read as the wrong layout can be seen and mapped
+            let status = t('Driving mode: ', 'Mod de condus: ') + name + (raw !== null && raw !== undefined && drive ? ' (' + raw + ')' : '');
             if (comfortMode() === 'hide') status += t(' | Hidden in Comfort', ' | Ascuns in Comfort');
-            else if (comfortMode() === 'same') status += t(' | Comfort = Sport', ' | Comfort = Sport');
+            else if (comfortMode() === 'same') status += ' | Comfort = XtraBoost';
             write('DM_STATUS', status, v => ui.text('DM_STATUS', v));
         }
         return { render };

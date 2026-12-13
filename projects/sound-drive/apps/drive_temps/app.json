@@ -2,7 +2,7 @@
   "id": "drive_temps",
   "title": "Drive Temps",
   "description": "Engine oil, coolant and gearbox oil temperatures on the HUD or cluster.",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -33,8 +33,8 @@
       "title": "Drive Temps",
       "items": [
         ["dropdown", "APP_LANGUAGE", "Language", ["English", "Romana"]],
-        ["dropdown","DM_EDIT","Settings for",["Sport","Comfort / Eco / Hybrid"]],
-        ["dropdown","DM_COMFORT","In Comfort",["Same as Sport","Own layout","Hidden"]],
+        ["dropdown","DM_EDIT","Settings for",["XtraBoost","Comfort / other modes"]],
+        ["dropdown","DM_COMFORT","In Comfort",["Same as XtraBoost","Own layout","Hidden"]],
         ["text","DM_STATUS","Driving mode"],
         ["text", "DT_STATUS", "Status"],
         ["dropdown", "DT_MODE", "Display mode", ["Until warm", "Always"]],
@@ -113,8 +113,8 @@
   ],
   "config": {
     "menuRomanian": {
-      "DM_EDIT": ["Setari pentru",["Sport","Comfort / Eco / Hybrid"]],
-      "DM_COMFORT": ["In Comfort",["Ca in Sport","Aranjare proprie","Ascuns"]],
+      "DM_EDIT": ["Setari pentru",["XtraBoost","Comfort / restul modurilor"]],
+      "DM_COMFORT": ["In Comfort",["Ca in XtraBoost","Aranjare proprie","Ascuns"]],
       "DM_STATUS": ["Mod de condus"],
       "APP_LANGUAGE": ["Limba", ["Engleza", "Romana"]],
       "DT_STATUS": ["Stare"],
