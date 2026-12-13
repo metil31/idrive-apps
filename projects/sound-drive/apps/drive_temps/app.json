@@ -2,7 +2,7 @@
   "id": "drive_temps",
   "title": "Drive Temps",
   "description": "Engine oil, coolant and gearbox oil temperatures on the HUD or cluster.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",

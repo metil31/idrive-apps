@@ -16,7 +16,7 @@ assert.strictEqual(fs.readFileSync(path.join(__dirname, '../runtime/drive-profil
 // driving modes as the car sends them
 // only XtraBoost uses the 'sport' layout; Sport, Sport+ and every calmer mode use Comfort's
 for (const [raw, mode] of [[28, 'sport'], ['XTRABOOST', 'sport'], [1, 'comfort'], [2, 'comfort'], [3, 'comfort'], [15, 'comfort'], [4, 'comfort'], [5, 'comfort'],
-    [7, 'comfort'], [10, 'comfort'], [17, 'comfort'], [22, 'comfort'], ['SPORT_DYNAMIC', 'comfort'], ['ECO_PRO_EFFICIENT', 'comfort'],
+    [7, 'comfort'], [10, 'comfort'], [17, 'comfort'], [22, 'comfort'], ['SPORT_DYNAMIC', 'comfort'], ['PHEV_SPORT_PLUS', 'sport'], ['PHEV_SPORT', 'comfort'], ['SPORT_EXPERT', 'comfort'], ['ECO_PRO_EFFICIENT', 'comfort'],
     ['COMFORT', 'comfort'], ['HYBRID', 'comfort'], [0, null], [63, null], [null, null], [{ actualValueModeDrivingExperience: 4 }, 'comfort']]) {
     assert.strictEqual(driveModeOf(raw), mode, 'mode ' + JSON.stringify(raw));
 }

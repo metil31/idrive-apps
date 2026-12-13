@@ -35,7 +35,8 @@ function driveModeOf(raw) {
         return (n >= 1 && n <= 10) || (n >= 15 && n <= 23) ? 'comfort' : null;
     }
     const s = String(raw).toUpperCase();
-    if (/BOOST/.test(s)) return 'sport';
+    // a plug-in hybrid's XtraBoost arrives as PHEV_SPORT_PLUS (seen on an X3 30e, 2026-12-13)
+    if (/BOOST|PHEV_SPORT_PLUS/.test(s)) return 'sport';
     return /SPORT|COMFORT|ECO|ADAPTIV|HYBRID|ELECTRIC|BATTERY|TRAFFIC/.test(s) ? 'comfort' : null;
 }
 
