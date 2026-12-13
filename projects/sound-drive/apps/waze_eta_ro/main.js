@@ -5,7 +5,7 @@ const mgu = require('./kit/mgu');
 const { conditionOf } = require('./kit/car');
 const { ScaledCanvas } = require('./kit/canvas');
 const { ClusterRender } = require('./cluster_render_client');
-const { PANEL, CENTER, ORIGIN, hasPanel } = require('./kit/cluster-panel');
+const { PANEL, ORIGIN, hasPanel } = require('./kit/cluster-panel');
 const { displayPreview } = require('./kit/display-preview');
 const { menuLanguage } = require('./kit/menu-language');
 const { driveProfiles } = require('./kit/drive-profile');
@@ -83,10 +83,15 @@ function stepOf(settings, part) {
 
 function bounds(settings, part, axis) {
     if (part.row === 'WE') return axis === 0 ? [150, 650] : [40, 440];
-    const area = part.target === 'hud' ? HUD : CENTER;
-    const extent = axis === 0 ? area.w : area.h, size = axis === 0 ? part.w : part.h;
+    const size = axis === 0 ? part.w : part.h;
     const margin = Math.ceil(size * SIZE[stepOf(settings, part)] / 200);
-    return [margin, extent - margin];
+    if (part.target === 'hud') {
+        const extent = axis === 0 ? HUD.w : HUD.h;
+        return [margin, extent - margin];
+    }
+    // the cluster: the whole 1920 × 720 panel, in the coordinates kept from the central area (0, 0 at its corner)
+    const origin = axis === 0 ? ORIGIN.x : ORIGIN.y, extent = axis === 0 ? PANEL.w : PANEL.h;
+    return [margin - origin, extent - origin - margin];
 }
 
 function position(settings, part, axis) {

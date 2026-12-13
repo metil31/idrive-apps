@@ -8,7 +8,7 @@ const CLUSTER_TEXTURE = { w: 250, h: 68, scale: 2 };
 const PLACEMENT = {
     hud: { x: { key: 'positionX', base: 0, min: -180, max: 180 }, y: { key: 'positionY', base: 350, min: 110, max: 440 },
         size: 'hudSize' },
-    cluster: { x: { key: 'clusterX', base: 0, min: -300, max: 300 }, y: { key: 'clusterY', base: 85, min: 45, max: 440 },
+    cluster: { x: { key: 'clusterX', base: 0, min: -900, max: 900 }, y: { key: 'clusterY', base: 85, min: -100, max: 580 },
         size: 'clusterSize' },
 };
 const HUD = { x: 0, y: 0, w: 800, h: 480 };

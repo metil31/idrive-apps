@@ -77,10 +77,10 @@ try {
     assert.strictEqual(settings.get('clusterY'), 95);
     assert.strictEqual(settings.get('clusterX'), -10);
     assert.strictEqual(settings.get('positionX'), 110);
-    settings.set('clusterY', 435);
+    settings.set('clusterY', 575);
     assert.strictEqual(current.get('MR_CL_DOWN:enabled'), false);
     press('MR_CL_DOWN');
-    assert.strictEqual(settings.get('clusterY'), 435);
+    assert.strictEqual(settings.get('clusterY'), 575);
     press('MR_CL_RESET');
     assert.strictEqual(settings.get('clusterY'), 85);
     assert.strictEqual(settings.get('clusterX'), 0);

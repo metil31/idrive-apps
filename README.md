@@ -14,8 +14,8 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 
 | App | Current version | Function |
 | --- | --- | --- |
-| **Metil's HUD Apps** | 0.2.6 | Turn signals, native CarPlay ETA, and now-playing information |
-| **Waze ETA iOS** | 0.3.12 | Waze ETA, turns, roundabout exit number, lane guidance and forks |
+| **Metil's HUD Apps** | 0.2.7 | Turn signals, native CarPlay ETA, and now-playing information |
+| **Waze ETA iOS** | 0.3.13 | Waze ETA, turns, roundabout exit number, lane guidance and forks |
 | **Speed Limit Romania** | 1.3.4 | Offline speed limits, cameras and priority signs, with Waze preferred when confirmed |
 | **Cluster Logo** | 0.1.5 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa |
 | **Drive Temps** | 0.1.3 | Temperatures on the HUD and cluster, plus a cold-engine icon on the cluster |
