@@ -13,11 +13,21 @@ const LABELS = { left: ['Left', 'Stanga'], right: ['Right', 'Dreapta'], both: ['
 /** The HUD renderer row: connected, and what the renderer says of our layers when they aren't seen
  * (under another app's exclusive layer, or waiting for a scene another app put on the HUD). */
 function rendererText(s, t) {
-    if (!s || !s.out.ready) return t('Waiting for HUD', 'HUD in asteptare');
+    if (!s) return t('Waiting for HUD', 'HUD in asteptare');
+    if (!s.out.client) return t('HUD: nothing to show (start a demo)', 'HUD: nimic de afisat (porneste un demo)');
+    if (!s.out.ready) return t('HUD: connecting to the renderer', 'HUD: conectare la renderer');
+    const slot = s.out.target;
+    if (slot && slot.holder === 'foreign' && slot.state !== 'shown') {
+        return t('HUD: taken by another app', 'HUD: ocupat de alta aplicatie') + ' · ' + slot.state + (slot.reason ? ' · ' + slot.reason : '');
+    }
+    if (slot && slot.state !== 'shown' && slot.state !== 'lingering') {
+        return t('HUD: ', 'HUD: ') + slot.state + (slot.holder ? ' · ' + slot.holder : '') + (slot.reason ? ' · ' + slot.reason : '');
+    }
     const layer = s.out.layerState ? s.out.layerState() : null;
     if (layer && layer.state === 'suspended') return t('HUD: hidden under another app', 'HUD: ascuns sub alta aplicatie');
     if (layer && layer.state === 'waiting') return t('HUD: waiting', 'HUD: in asteptare') + (layer.reason ? ' · ' + layer.reason : '');
     if (layer && layer.state === 'error') return t('HUD: refused', 'HUD: refuzat') + (layer.reason ? ' · ' + layer.reason : '');
+    if (layer && layer.state === 'shown') return t('HUD: shown', 'HUD: afisat');
     return t('HUD renderer connected', 'Renderer HUD conectat');
 }
 
@@ -55,7 +65,8 @@ function wireMenu({ app, ui, settings, background, language, preview, renderDemo
             if (language.render('HUD_IND')) drawn.clear();
             const view = s ? s.view() : { direction: 'off' };
             write('checked', 'HR_IND', !!settings.get('indicators'));
-            write('text', 'HR_IND_STATUS', t(...(LABELS[view.direction] || LABELS.off)));
+            // during the demo, what the renderer says of the HUD: shown, or why not
+            write('text', 'HR_IND_STATUS', preview && preview.selected() === 'indicators' ? rendererText(s, t) : t(...(LABELS[view.direction] || LABELS.off)));
             write('text', 'HR_POSITION', t('Position: X ', 'Pozitie: X ') + get('indicatorX') + ', Y ' +
                 get('indicatorY') + t(' px · Gap ', ' px · Distanta ') + get('indicatorGap') + ' px');
             for (const [name, [key, delta]] of Object.entries(MOVES)) {
@@ -104,4 +115,4 @@ function wireMenu({ app, ui, settings, background, language, preview, renderDemo
     visible();
 }
 
-module.exports = { wireMenu };
+module.exports = { wireMenu, rendererText };

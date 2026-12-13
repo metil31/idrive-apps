@@ -177,3 +177,16 @@ try {
     open('HUD_IND');
     assert.match(shown.HR_POSITION, /^Position/);
 } finally { menuApp.emit('shutdown'); }
+
+// the HUD renderer row: why the HUD shows nothing (nothing to draw, another app's scene on the slot, under an exclusive layer)
+{
+    const { rendererText } = require('../../apps/hud_romania/menu');
+    const t = en => en;
+    const out = (extra) => ({ out: Object.assign({ client: {}, ready: true, target: null, layerState: () => ({ state: 'shown', reason: '' }) }, extra) });
+    assert.strictEqual(rendererText({ out: { client: null } }, t), 'HUD: nothing to show (start a demo)');
+    assert.strictEqual(rendererText(out({ ready: false }), t), 'HUD: connecting to the renderer');
+    assert.strictEqual(rendererText(out({ target: { state: 'waiting', holder: 'foreign', reason: '' } }), t), 'HUD: taken by another app · waiting');
+    assert.strictEqual(rendererText(out({ layerState: () => ({ state: 'suspended', reason: '' }) }), t), 'HUD: hidden under another app');
+    assert.strictEqual(rendererText(out({ target: { state: 'shown', holder: '', reason: '' } }), t), 'HUD: shown');
+    console.log('HUD renderer row: nothing to show, taken by another app, hidden and shown verified');
+}

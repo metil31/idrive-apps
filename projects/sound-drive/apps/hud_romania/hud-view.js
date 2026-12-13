@@ -26,6 +26,7 @@ class HudOutput {
         this.layers = {};
         this.ready = false;
         this.states = {};       // the renderer's word on each of our layers: shown, waiting, suspended ...
+        this.target = null;     // the renderer's word on the HUD slot: { state, holder, reason }
     }
 
     /** The least visible state among our layers on screen, with its reason: { state, reason } or null. */
@@ -50,8 +51,12 @@ class HudOutput {
                 Object.keys(this.layers).forEach((name) => { this.layers[name].key = null; });
                 this.update(this.last.view, this.last.settings);
             });
-            c.on('disconnected', () => { this.ready = false; this.states = {}; });
+            c.on('disconnected', () => { this.ready = false; this.states = {}; this.target = null; });
             c.on('layer', (ref, state, reason) => { if (c === this.client) this.states[ref] = { state, reason: reason || '' }; });
+            // the HUD slot itself: waiting or parked with holder "foreign" means another app's scene has the HUD
+            c.on('target', (target, state, holder, reason) => {
+                if (c === this.client && target === 'hud') this.target = { state, holder: holder || '', reason: reason || '' };
+            });
             c.connect();
         }
         if (!this.ready) return;
@@ -109,6 +114,7 @@ class HudOutput {
         this.client = null;
         this.ready = false;
         this.states = {};
+        this.target = null;
     }
 }
 
