@@ -32,9 +32,12 @@ function get(name, size, text) {
     else if (text && /[\u0400-\u04ff]/.test(text)) name = 'cyrillic';
     const fam = family(name) || family('label');
     if (!fam) return null;
+    // the largest sizes hold only some characters: a text with others takes the nearest size that has them all
+    const whole = text ? fam.filter(f => Array.from(String(text)).every(ch => f.glyphs[ch.codePointAt(0)])) : fam;
+    const usable = whole.length ? whole : fam;
     let best = null;
-    for (const f of fam) if (f.size >= size && (!best || f.size < best.size)) best = f;
-    if (!best) best = fam[fam.length - 1];
+    for (const f of usable) if (f.size >= size && (!best || f.size < best.size)) best = f;
+    if (!best) best = usable[usable.length - 1];
     if (!best.alpha) best.alpha = zlib.inflateSync(Buffer.from(best._alpha, 'base64'));
     return best;
 }

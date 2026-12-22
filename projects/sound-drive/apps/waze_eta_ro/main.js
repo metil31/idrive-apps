@@ -4,7 +4,9 @@ const net = require('net');
 const mgu = require('./kit/mgu');
 const { conditionOf } = require('./kit/car');
 const { ScaledCanvas } = require('./kit/canvas');
-const { ClusterRender } = require('./cluster_render_client');
+const { withFade } = require('./kit/fade-render');
+const { labelCard, labelWidth, labelText } = require('./kit/oem-label');
+const ClusterRender = withFade(require('./cluster_render_client').ClusterRender);
 const { PANEL, ORIGIN, hasPanel } = require('./kit/cluster-panel');
 const { displayPreview } = require('./kit/display-preview');
 const { menuLanguage } = require('./kit/menu-language');
@@ -14,9 +16,8 @@ const { watchRetry } = require('./kit/watch-retry');
 const SOCKET = '/run/waze-eta-reader/control.sock';
 const READER_POLL_MS = 2000;
 const TEXTURE_SCALE = 3, GLASS_SCALE = 4;
-const CARD_FILL = [52, 52, 52, 232];
-const ETA_CARD = { margin: 7, top: 9, faceHeight: 34, radius: 11, shadowX: 1, shadowY: -1, spread: 6, shadowAlpha: 62 };
-const TURN_CARD = { margin: 12, top: 11, faceHeight: 38, radius: 13, shadowX: 3, shadowY: -2, spread: 9, shadowAlpha: 52 };
+const ETA_CARD = { margin: 7, top: 9, faceHeight: 34, radius: 0, shadowX: 1, shadowY: -1, spread: 6, shadowAlpha: 62 };
+const TURN_CARD = { margin: 12, top: 11, faceHeight: 38, radius: 0, shadowX: 3, shadowY: -2, spread: 9, shadowAlpha: 52 };
 const SIZE = [70, 80, 90, 100, 110, 120, 130];
 const HUD = { x: 0, y: 0, w: 800, h: 480 };
 const PARTS = [
@@ -146,21 +147,20 @@ function drawOverlay(part, value) {
     cv.clear();
     const lanes = value.lanes;
     const text = part.turn ? (value.demo ? 'Demo ' : '') + value.distance : (value.demo ? 'Demo  ' : '') + etaLabel(value);
-    const style = { align: 'center', font: 'bold', literal: true };
     const cluster = part.target === 'panel';
     const padding = cluster ? 14 : 9, margin = cluster ? TURN_CARD.margin : 1;
     const iconWidth = 28, leading = part.turn && value.kind !== 'lanes' ? iconWidth + (cluster ? 5 : 8) : 0;
     const maxTextWidth = w - 2 * (padding + margin) - leading;
     const baseSize = 18;
-    const size = Math.min(baseSize, baseSize * maxTextWidth / Math.max(1, cv.textWidth(text, baseSize, style)));
-    const bodyWidth = Math.min(maxTextWidth, Math.max(lanes ? lanes.length * 10 : 0, Math.ceil(cv.textWidth(text, size, style))));
+    const size = Math.min(baseSize, baseSize * maxTextWidth / Math.max(1, labelWidth(cv, text, baseSize)));
+    const bodyWidth = Math.min(maxTextWidth, Math.max(lanes ? lanes.length * 10 : 0, Math.ceil(labelWidth(cv, text, size))));
     const cardWidth = 2 * padding + leading + bodyWidth;
     // Keep the layer and its anchor stable as the numbers change.
     const left = (w - cardWidth) / 2, y = cluster ? TURN_CARD.top + TURN_CARD.faceHeight / 2 : h / 2;
     const iconCenter = left + padding + iconWidth / 2;
     const textCenter = left + padding + leading + bodyWidth / 2;
     if (cluster) drawClusterCard(cv, left, cardWidth, h, TURN_CARD);
-    else cv.roundRect(left, 1, cardWidth, h - 2, 7, [24, 27, 31, 207]);
+    else labelCard(cv, left, 1, cardWidth, h - 2);
     if (part.turn && value.kind.startsWith('fork-')) {
         drawFork(cv, iconCenter, y, value.kind === 'fork-left');
     } else if (part.turn && value.kind === 'roundabout') {
@@ -178,7 +178,7 @@ function drawOverlay(part, value) {
         cv.polyline([point(0, 24), point(0, 15), point(3, 9), point(9, 5), point(23, 5)], 4, '#ffffff');
         cv.polyline([point(17, 0), point(23, 5), point(17, 10)], 4, '#ffffff');
     }
-    cv.text(text, textCenter, lanes ? y - 2 : y + size * 0.34, size, '#ffffff', style);
+    labelText(cv, text, textCenter, lanes ? y - 2 : y + size * 0.34, size);
     if (lanes) drawLanes(cv, lanes, textCenter, y + 6, bodyWidth);
     const pixels = cv.canvas.d;
     return Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength);
@@ -212,23 +212,21 @@ function drawClusterCard(cv, x, width, height, card) {
             canvas.d[(row * canvas.w + col) * 4 + 3] = Math.round(shadowAlpha * edge * t * t * (3 - 2 * t));
         }
     }
-    cv.roundRect(x, top, width, faceHeight, radius, CARD_FILL);
+    labelCard(cv, x, top, width, faceHeight);
 }
 
 function glassFrame(part, value, previous) {
     const text = (value.demo ? 'Demo  ' : '') + etaLabel(value);
-    const style = { align: 'center', font: 'bold', literal: true };
     const padding = 13, margin = ETA_CARD.margin, font = 18, height = part.h;
     const measure = new ScaledCanvas(1, 1, GLASS_SCALE);
-    const natural = measure.textWidth(text, font, style), room = part.w - 2 * (padding + margin);
+    const natural = labelWidth(measure, text, font), room = part.w - 2 * (padding + margin);
     const size = Math.min(font, font * room / Math.max(1, natural));
-    const card = Math.min(part.w - 2 * margin, Math.ceil(measure.textWidth(text, size, style)) + 2 * padding);
+    const card = Math.min(part.w - 2 * margin, Math.ceil(labelWidth(measure, text, size)) + 2 * padding);
     const width = Math.max(card + 2 * margin, previous || 0);
     const cv = new ScaledCanvas(width, height, GLASS_SCALE).clear();
     drawClusterCard(cv, (width - card) / 2, card, height, ETA_CARD);
     const baseline = ETA_CARD.top + ETA_CARD.faceHeight / 2 + size * 0.39;
-    cv.text(text, width / 2, baseline + 0.7, size, [12, 12, 12, 143], style);
-    cv.text(text, width / 2, baseline, size, '#ffffff', style);
+    labelText(cv, text, width / 2, baseline, size, { shade: [12, 12, 12, 143] });
     const pixels = cv.canvas.d;
     // A width change repaints the union to erase old edges. Otherwise only
     // the text band changes, so the top and bottom need no upload.

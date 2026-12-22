@@ -319,9 +319,11 @@ async function testHud() {
             return socket;
         },
     };
+    const label = require('../runtime/oem-label');
+    const recordingLabel = Object.assign({}, label, { labelText(cv, text, ...args) { draws.push(text); return label.labelText(cv, text, ...args); } });
     class RecordingCanvas extends ScaledCanvas {
         text(text, ...args) {
-            if (args[3] === '#ffffff') draws.push(text);
+            if (args[4] && args[4].align === 'center') draws.push(text);        // the exit number
             return super.text(text, ...args);
         }
     }
@@ -361,6 +363,7 @@ async function testHud() {
         './kit/car': { conditionOf: (n) => n },
         './kit/canvas': { ScaledCanvas: RecordingCanvas },
         './kit/cluster-panel': require('../runtime/cluster-panel'),
+        './kit/oem-label': recordingLabel, './kit/fade-render': { withFade: Client => Client },
         './cluster_render_client': { ClusterRender: Renderer },
     };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../apps/waze_eta_ro/main.js'), 'utf8'), {
@@ -408,7 +411,7 @@ async function testHud() {
         const pixel = (x, y) => Array.from(frame.subarray((y * iw + x) * 4, (y * iw + x) * 4 + 4));
         const x = iw / 2;
         const top = ref === 2 ? 9 : 11;
-        assert.deepStrictEqual(pixel(x, (top + 1) * scale), [52, 52, 52, 232], 'the card is neutral grey and nearly solid');
+        assert.deepStrictEqual(pixel(x, (top + 3) * scale), [20, 22, 23, 236], 'the card is the dark label, nearly solid');
         const shadow = [top - 2, top - 5, ih / scale - 1].map(y => pixel(x, y * scale));
         assert.ok(shadow.every(([r, g, b]) => r === 0 && g === 0 && b === 0), 'the card casts a neutral shadow');
         assert.ok(shadow[0][3] > shadow[1][3] && shadow[1][3] > shadow[2][3], 'the shadow fades above the card');
@@ -418,7 +421,7 @@ async function testHud() {
             const inkRows = [];
             for (let y = 0; y < ih; y++) {
                 for (let col = 0; col < iw; col++) {
-                    if (frame[(y * iw + col) * 4] === 255) { inkRows.push(y / scale); break; }
+                    if (frame[(y * iw + col) * 4] > 200) { inkRows.push(y / scale); break; }
                 }
             }
             const inkCenter = (inkRows[0] + inkRows[inkRows.length - 1]) / 2;
@@ -442,8 +445,7 @@ async function testHud() {
     assert.ok(etaEdges.width < targets[1].iw - 40 && turnEdges.width < targets[2].iw - 40,
         'short labels leave no painted background in the unused side space');
     const turnTop = edges(3, 11 * 3);
-    assert.ok(turnTop.left > turnEdges.left && turnTop.right < turnEdges.right,
-        'the maneuver card is narrower at the top because its corners are rounded');
+    assert.ok(Math.abs(turnTop.left - turnEdges.left) <= 6, 'the maneuver card has square corners');
     const activePayload = payload;
     payload = {
         eta: { ...payload.eta, duration: '2 h 27 min', distance: '125 km' },

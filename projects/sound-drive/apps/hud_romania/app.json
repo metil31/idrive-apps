@@ -2,7 +2,7 @@
   "id": "hud_romania",
   "title": "Metil's HUD Apps",
   "description": "Turn signals and CarPlay arrival on HUD, plus media on HUD and the instrument cluster.",
-  "version": "0.2.10",
+  "version": "0.2.11",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",

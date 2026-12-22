@@ -9,7 +9,7 @@ const load = Module._load;
 let wireMenu;
 try {
     Module._load = function (request, parent, isMain) {
-        if (request === './kit/cluster-panel' && parent.filename === mediaViewFile) return require('../runtime/cluster-panel');
+        if (request.startsWith('./kit/') && parent.filename === mediaViewFile) return require('../runtime/' + request.slice(6));
         return load.call(this, request, parent, isMain);
     };
     ({ wireMenu } = require('../../apps/hud_romania/media-menu'));

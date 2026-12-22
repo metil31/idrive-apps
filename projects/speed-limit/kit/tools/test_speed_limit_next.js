@@ -48,7 +48,7 @@ for (const left of [false, true]) {
 
 // its own layer: under the sign, the sign's own place and pixels untouched, hidden with it
 const values = { show: 'both', hudSize: 88, hudX: 0, hudY: 0, clusterSize: 110, clusterX: 0, clusterY: 0 };
-const out = new Outputs('t', null, { get: (k) => values[k] });
+const out = new Outputs('t', null, { get: (k) => values[k] }, { showMs: 0 });
 const calls = [], layers = {};
 let ref = 0;
 out.cr = Object.assign(new EventEmitter(), { ready: true,

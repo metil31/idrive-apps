@@ -1,5 +1,11 @@
 'use strict';
 
+// the app's own modules require the kit as ./kit/... (where the build puts it): point those at the runtime here
+const Module = require('module'), kitPath = require('path'), loadModule = Module._load;
+Module._load = function (request, parent, isMain) {
+    return loadModule.call(this, request.startsWith('./kit/') ? kitPath.join(__dirname, '../runtime', request.slice(6)) : request, parent, isMain);
+};
+
 const assert = require('assert');
 const EventEmitter = require('events');
 const { ScaledCanvas } = require('../runtime/canvas');

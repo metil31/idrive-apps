@@ -1,11 +1,12 @@
 'use strict';
 
 const SENSORS = [
-    { id: 'oil', label: ['OIL', 'ULEI'], demo: 66, min: 60, max: 110, warm: 80 },
-    { id: 'coolant', label: ['COOLANT', 'APA'], demo: 72, min: 60, max: 110, warm: 80 },
-    { id: 'gearbox', label: ['GEARBOX', 'CUTIE'], demo: 48, min: 40, max: 100, warm: 60 },
+    { id: 'oil', label: ['OIL', 'ULEI'], demo: 66, min: 60, max: 110, warm: 80, hot: 140, hotMin: 120, hotMax: 155 },
+    { id: 'coolant', label: ['COOLANT', 'APA'], demo: 72, min: 60, max: 110, warm: 80, hot: 115, hotMin: 110, hotMax: 125 },
+    { id: 'gearbox', label: ['GEARBOX', 'CUTIE'], demo: 48, min: 40, max: 100, warm: 60, hot: 120, hotMin: 100, hotMax: 140 },
 ];
 const FRESH_MS = 25000;
+const COOLED = 5;           // a hot reading leaves this many degrees under its limit
 
 function decode(raw, offset = -48) {
     if (raw && typeof raw === 'object') raw = raw.value;
@@ -20,6 +21,7 @@ class Temperatures {
     reset() {
         this.samples = new Map();
         this.warmed = new Set();
+        this.hot = new Set();
         this.gearboxStart = null;
         this.gearboxMoves = false;
     }
@@ -51,6 +53,14 @@ class Temperatures {
         return value === null && id === 'gearbox' ? fresh('gearboxSignal') : value;
     }
 
+    /** Above its limit, until it is COOLED degrees under it. */
+    overheating(settings, sensor, value) {
+        const limit = Number(settings.get(sensor.id + 'Hot')) || sensor.hot;
+        if (settings.get('hotAlert') === false || value <= limit - COOLED) this.hot.delete(sensor.id);
+        else if (value >= limit) this.hot.add(sensor.id);
+        return this.hot.has(sensor.id);
+    }
+
     engineCold(settings, now) {
         for (const sensor of SENSORS.slice(0, 2)) {
             const value = this.get(sensor.id, now);
@@ -63,13 +73,15 @@ class Temperatures {
         const output = [];
         for (const sensor of SENSORS) {
             const { id } = sensor;
-            if (demo) { output.push({ sensor, value: sensor.demo }); continue; }
-            if (!settings.get(id)) continue;
+            if (demo === 'hot') { if (id === 'oil') output.push({ sensor, value: sensor.hot + 2, hot: true, warm: sensor.warm }); continue; }
+            if (demo) { output.push({ sensor, value: sensor.demo, hot: false, warm: sensor.warm }); continue; }
+            if (!settings.get(id)) { this.hot.delete(id); continue; }
             const value = this.get(id, now);
-            if (value === null) continue;
+            if (value === null) { this.hot.delete(id); continue; }
             const threshold = Number(settings.get(id + 'Warm')) || sensor.warm;
             if (value >= threshold) this.warmed.add(id);
-            if (settings.get('mode') === 'always' || !this.warmed.has(id)) output.push({ sensor, value });
+            const hot = this.overheating(settings, sensor, value);
+            if (hot || settings.get('mode') === 'always' || !this.warmed.has(id)) output.push({ sensor, value, hot, warm: threshold });
         }
         return output;
     }

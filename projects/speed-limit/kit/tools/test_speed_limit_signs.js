@@ -51,7 +51,7 @@ pack.close();
 // its layer: under the speed sign on the HUD, beside it on the cluster; which is not sent again; gone with it and while a priority sign shows
 assert.strictEqual(passFrame(74).px.length, 74 * 2 * 74 * 2 * 4);
 const values = { show: 'both', hudSize: 88, hudX: 0, hudY: 0, clusterSize: 110, clusterX: 0, clusterY: 0, junctionHud: true, junctionCluster: true };
-const out = new Outputs('t', null, { get: (k) => values[k] }), layers = {}, calls = [];
+const out = new Outputs('t', null, { get: (k) => values[k] }, { showMs: 0 }), layers = {}, calls = [];
 let ref = 0;
 out.cr = Object.assign(new EventEmitter(), { ready: true,
     image(o) { layers[++ref] = Object.assign({}, o); return ref; },
@@ -89,4 +89,33 @@ assert.strictEqual(pass.visible, 0, 'a priority sign takes over');
 out.junction = out.fade = null;
 out.update({ limit: 50 }, 7);
 assert.strictEqual(pass.visible, 0);
+
+// coming and going: in from nothing, out before it is hidden, at once when it only changes size
+async function fades() {
+    const seen = {}, log = [];
+    let id = 0;
+    const o = new Outputs('t', null, { get: (k) => values[k] }, { showMs: 80 });
+    o.cr = Object.assign(new EventEmitter(), { ready: true,
+        image(q) { seen[++id] = Object.assign({}, q); return id; },
+        set(r, q) { Object.assign(seen[r], q); log.push([r, q]); }, pixels() {}, drop(r) { delete seen[r]; } });
+    o.panelAvailable = true;
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+    o.update({ limit: 50, noOvertaking: true });
+    const hud = seen[o.layers.hud.ref], sign = seen[o.layers.hudPass.ref];
+    assert.strictEqual(hud.opacity, 0);
+    await wait(250);
+    assert.ok(hud.opacity === 1 && sign.opacity === 1 && o.showTimer === null, 'in, and no timer left');
+    o.update({ limit: 50 });
+    assert.strictEqual(sign.visible, 1, 'still there while it fades');
+    await wait(250);
+    assert.ok(sign.visible === 0 && hud.opacity === 1 && hud.visible === 1);
+    o.update({ limit: 50, noOvertaking: true });
+    assert.strictEqual(sign.visible, 1);
+    await wait(250);
+    assert.strictEqual(sign.opacity, 1);
+    o.update({ limit: 50, camera: '300 m' });
+    assert.strictEqual(seen[o.layers.hud.ref].opacity, 1, 'the camera label does not blink the sign');
+    clearInterval(o.showTimer);
+}
+fades().then(() => console.log('Signs fade in and out'), (e) => { console.error(e); process.exitCode = 1; });
 console.log('No overtaking and priority signs beyond the way: verified');

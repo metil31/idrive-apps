@@ -67,10 +67,10 @@ async function verify() {
     const cardCanvas = new Canvas(250, 68).clear();
     drawTrack(cardCanvas, song, image, true);
     const hasBackground = (bytes) => bytes.some((value, i) =>
-        i % 4 === 0 && value === 23 && bytes[i + 1] === 25 && bytes[i + 2] === 29 && bytes[i + 3] === 208);
+        i % 4 === 0 && value === 20 && bytes[i + 1] === 22 && bytes[i + 2] === 23 && bytes[i + 3] === 236);
     assert.ok(hasBackground(cardCanvas.d) && cardCanvas.d[3] === 0, 'map card has a translucent centre and clear corners');
-    assert.strictEqual(cardCanvas.d[(5 * 250 + 125) * 4 + 3], 208, 'card extends above the cover');
-    assert.strictEqual(cardCanvas.d[(62 * 250 + 125) * 4 + 3], 208, 'card extends below the cover');
+    assert.strictEqual(cardCanvas.d[(5 * 250 + 125) * 4 + 3], 236, 'card extends above the cover');
+    assert.strictEqual(cardCanvas.d[(62 * 250 + 125) * 4 + 3], 236, 'card extends below the cover');
     function rowWidth(canvas, y) {
         let count = 0;
         for (let x = 0; x < canvas.w; x++) if (canvas.d[(y * canvas.w + x) * 4 + 3]) count++;
@@ -83,8 +83,7 @@ async function verify() {
     const mid = rowWidth(shortCard, 34);
     assert.ok(rowWidth(noCover, 34) < mid && mid < rowWidth(cardCanvas, 34),
         'the background fits the track length and appears wider when it has a cover');
-    assert.ok(rowWidth(shortCard, 5) < mid && mid - rowWidth(shortCard, 5) < 14,
-        'the card has gently rounded corners');
+    assert.strictEqual(rowWidth(shortCard, 5), mid, 'the card has square corners');
     assert.ok(mid < 100, 'a short title and cover use less than half the map texture');
     const labelsOnBoard = [];
     cardCanvas.text = (...args) => { labelsOnBoard.push(args); };

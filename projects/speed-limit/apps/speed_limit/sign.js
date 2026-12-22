@@ -23,11 +23,12 @@ const INNER = 0.77;                 // the ring's inner edge, of the sign's radi
 /** A dark label with square corners and a thin light line along its top and bottom that fades out towards the disc. */
 function label(c, x, y, w, h, discLeft, fill) {
     c.fillRect(x, y, w, h, fill || LABEL);
-    const line = Math.max(1, h * 0.03), steps = 24, sw = w / steps;
+    const line = Math.max(1, h * 0.03), steps = 24, k = c.k || 1;
+    const at = (i) => Math.round((x + i * w / steps) * k) / k;          // whole pixels: no gaps between the steps
     for (let i = 0; i < steps; i++) {
         const u = (discLeft ? i + 1 : steps - i) / steps, col = EDGE.concat(Math.round(255 * Math.min(1, u * 1.3)));
-        c.fillRect(x + i * sw, y, sw, line, col);
-        c.fillRect(x + i * sw, y + h - line, sw, line, col);
+        c.fillRect(at(i), y, at(i + 1) - at(i), line, col);
+        c.fillRect(at(i), y + h - line, at(i + 1) - at(i), line, col);
     }
 }
 

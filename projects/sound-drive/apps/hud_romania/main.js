@@ -6,6 +6,7 @@ const { conditionOf } = require('./kit/car');
 const { displayPreview } = require('./kit/display-preview');
 const { menuLanguage } = require('./kit/menu-language');
 const { driveProfiles } = require('./kit/drive-profile');
+const { withFade } = require('./kit/fade-render');
 const { ClusterRender } = require('./cluster_render_client');
 const { startService } = require('./service');
 const { startService: startMedia } = require('./media-service');
@@ -18,6 +19,8 @@ const PROFILE = {
         'mediaPositionX', 'mediaPositionY', 'mediaHudSize', 'mediaClusterX', 'mediaClusterY', 'mediaClusterSize'],
     enables: ['indicators', 'eta', 'mediaEnabled'],
 };
+
+const FadingRender = withFade(ClusterRender);
 
 function mediaSettings(settings) {
     const keyOf = key => 'media' + key[0].toUpperCase() + key.slice(1);
@@ -38,7 +41,8 @@ mgu.run({
             media.tick();
         });
         const deps = { Canvas, ScaledCanvas, conditionOf, preview: preview.current,
-            makeClient: () => new ClusterRender('hud_romania') };
+            makeClient: () => new ClusterRender('hud_romania'),       // the turn signals blink: no fading
+            makeMediaClient: () => new FadingRender('hud_romania') };
         hud = startService(ctx, deps);
         media = startMedia(Object.assign({}, ctx, { settings: mediaSettings(ctx.settings) }), deps);
         ctx.app.on('shutdown', preview.stop);

@@ -70,7 +70,7 @@ const ops = (op) => got.filter((g) => g.t === 'J' && g.m.op === op).map((g) => g
 (async () => {
     if (process.platform !== 'win32') { try { fs.unlinkSync(sock); } catch (e) { /* none */ } }
     await new Promise((r) => server.listen(sock, r));
-    const out = new Outputs('speed_limit', log, settings, { cr: { path: sock, check: false } }).start();
+    const out = new Outputs('speed_limit', log, settings, { cr: { path: sock, check: false }, showMs: 0 }).start();
     await wait(300);
     check(ops('hello').length === 1 && ops('hello')[0].app === 'speed_limit', 'hello as speed_limit');
 
@@ -220,7 +220,7 @@ const ops = (op) => got.filter((g) => g.t === 'J' && g.m.op === op).map((g) => g
 
     offeredTargets = 'map:1088x480,hud:800x480';
     got.length = 0;
-    const unsupported = new Outputs('speed_limit', log, settings, { cr: { path: sock, check: false } }).start();
+    const unsupported = new Outputs('speed_limit', log, settings, { cr: { path: sock, check: false }, showMs: 0 }).start();
     await wait(100);
     unsupported.update({ limit: 60 });
     await wait(150);

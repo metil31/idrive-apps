@@ -6,7 +6,8 @@ const { displayPreview } = require('./kit/display-preview');
 const { menuLanguage } = require('./kit/menu-language');
 const { watchRetry } = require('./kit/watch-retry');
 const { driveProfiles } = require('./kit/drive-profile');
-const { ClusterRender } = require('./cluster_render_client');
+const { withFade } = require('./kit/fade-render');
+const ClusterRender = withFade(require('./cluster_render_client').ClusterRender);
 const { plan, draw } = require('./badge');
 const { drawOverlay, overlayPadding, hatFor } = require('./badge-overlay');
 

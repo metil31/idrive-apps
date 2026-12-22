@@ -37,7 +37,7 @@ readings.engine({ temperatureEngineOilDrive: 125 }, 300);
 assert.strictEqual(readings.visible({ get }, 301)[0].value, 77, 'a new drive resets warm-up');
 
 async function backgroundTest() {
-    const subscriptions = new Map(), layers = [], changes = [], frames = [], dropped = [];
+    const subscriptions = new Map(), layers = [], changes = [], frames = [], dropped = [], pulses = [];
     const settings = { values: { ...defaults }, get(key) { return this.values[key]; },
         onChange(fn) { this.changed = fn; }, set(key, value) { this.values[key] = value; this.changed(key); } };
     let entry, now = 10000, timer, closed = 0;
@@ -50,6 +50,7 @@ async function backgroundTest() {
         pixels(ref, _crop, rgba) { frames.push({ ref, rgba }); return true; }
         close() { closed++; }
         drop(ref) { dropped.push(ref); }
+        pulse(ref) { pulses.push(ref); }
     }
     const deps = {
         './kit/mgu': { run: app => { entry = app; } },
@@ -64,6 +65,7 @@ async function backgroundTest() {
             wake() {}
             cancel() {}
         } },
+        './kit/fade-render': { withFade: Client => Client },
         './cluster_render_client': { ClusterRender: Renderer },
     };
     const main = require.resolve('../../apps/drive_temps/main');
@@ -108,6 +110,35 @@ async function backgroundTest() {
         assert.ok(band.some((v, i) => i % 4 === 0 && v === 104 && band[i + 1] === 202 && band[i + 2] === 255 && band[i + 3] === 255),
             'each vertical row has its own blue reading');
     }
+    // warm: gone; too hot: back in red, only the reading concerned, with a pulse; gone again 5 degrees under the limit
+    const red = bytes => bytes.some((v, i) => i % 4 === 0 && v === 255 && bytes[i + 1] === 59 && bytes[i + 2] === 48 && bytes[i + 3] === 255);
+    const engine = (oil, coolant) => { now += 1000; subscriptions.get('CDS')({ temperatureEngineOilDrive: oil + 48, temperatureEngineDrive: coolant + 48 }); };
+    settings.set('gearbox', false);
+    settings.set('cluster', false);
+    const closes = closed;
+    engine(95, 100);
+    assert.ok(closed > closes && !service.snapshot().hot, 'nothing shown when warm');
+    engine(139, 100);
+    const quiet = frames.length;
+    assert.strictEqual(service.snapshot().live, 0);
+    engine(141, 100);
+    assert.ok(frames.length > quiet && red(frames[frames.length - 1].rgba) && service.snapshot().live === 1 && service.snapshot().hot);
+    assert.strictEqual(pulses.length, 1);
+    engine(137, 100);
+    assert.strictEqual(service.snapshot().live, 1, 'stays until it has cooled');
+    assert.strictEqual(pulses.length, 1, 'one pulse per alert');
+    engine(135, 100);
+    assert.strictEqual(service.snapshot().live, 0);
+    engine(120, 116);
+    assert.strictEqual(service.snapshot().live, 1);
+    settings.set('hotAlert', false);
+    assert.strictEqual(service.snapshot().live, 0);
+    settings.set('hotAlert', true);
+    settings.set('gearbox', true);
+    const polls = egsReads.length;
+    now += 30000; timer(); await new Promise(resolve => setImmediate(resolve));
+    subscriptions.get('BasicDataSet');
+    assert.ok(egsReads.length > polls, 'the gearbox is still read while the alert is on');
     subscriptions.get('VehicleCondition')({ statusConditionVehicle: 'WOHNEN' });
     assert.ok(closed > 0);
     app.emit('shutdown');

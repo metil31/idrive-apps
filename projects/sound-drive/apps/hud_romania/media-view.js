@@ -2,6 +2,7 @@
 
 const { PANEL, ORIGIN, hasPanel } = require('./kit/cluster-panel');
 const { AlbumArt } = require('./album-art');
+const { labelCard, UNIT } = require('./kit/oem-label');
 
 const HUD_TEXTURE = { w: 200, h: 56, scale: 1 };
 const CLUSTER_TEXTURE = { w: 250, h: 68, scale: 2 };
@@ -28,7 +29,7 @@ function drawTrack(cv, track, cover, cluster = false) {
     const textWidth = Math.max(cv.textWidth(title, titleSize, titleStyle), cv.textWidth(artist, artistSize, artistStyle));
     if (cluster) {
         const cardWidth = Math.ceil(textWidth + coverWidth) + 18;
-        cv.roundRect((cv.w - cardWidth) / 2, 3, cardWidth, cv.h - 6, 7, [23, 25, 29, 208]);
+        labelCard(cv, (cv.w - cardWidth) / 2, 3, cardWidth, cv.h - 6);
     }
     let x = cv.w / 2;
     if (cover) {
@@ -38,7 +39,7 @@ function drawTrack(cv, track, cover, cluster = false) {
     }
     const y = (cv.h - HUD_TEXTURE.h) / 2;
     cv.text(title, x, y + (artist ? 22 : 32), titleSize, '#ffffff', titleStyle);
-    if (artist) cv.text(artist, x, y + 43, artistSize, '#dce7f4', artistStyle);
+    if (artist) cv.text(artist, x, y + 43, artistSize, cluster ? UNIT : '#dce7f4', artistStyle);
 }
 
 function fitText(cv, text, size, width, opts) {

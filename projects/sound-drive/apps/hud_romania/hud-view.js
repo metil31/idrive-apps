@@ -1,5 +1,7 @@
 'use strict';
 
+const { labelText } = require('./kit/oem-label');
+
 const TEXTURE_SCALE = 2;
 const WIDTH = 410, HEIGHT = 64;
 const Y = { high: 122, middle: 186, low: 252 };
@@ -63,8 +65,7 @@ class HudOutput {
         const dim = settings.get('brightness') === 'dim';
         if (view.eta) {
             this.render('eta', 195, Y[settings.get('position')] || Y.low, WIDTH, HEIGHT, view.eta + '|' + dim, (cv) => {
-                cv.text(view.eta, WIDTH / 2, 40, 18, dim ? [245, 245, 245, 165] : '#ffffff',
-                    { align: 'center', font: 'bold', literal: true });
+                labelText(cv, view.eta, WIDTH / 2, 40, 18, dim ? { number: [245, 245, 245, 165], unit: [163, 173, 178, 165] } : {});
             });
         } else this.drop('eta');
 

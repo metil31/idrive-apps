@@ -14,11 +14,11 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 
 | App | Current version | Function |
 | --- | --- | --- |
-| **Metil's HUD Apps** | 0.2.10 | Turn signals, native CarPlay ETA, and now-playing information |
-| **Waze ETA iOS** | 0.3.15 | Waze ETA, turns, roundabout exit number, lane guidance and forks |
-| **Speed Limit Romania** | 1.5.2 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
-| **Cluster Logo** | 0.1.8 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones and an optional Christmas hat |
-| **Drive Temps** | 0.1.5 | Temperatures on the HUD and cluster, plus a cold-engine icon on the cluster |
+| **Metil's HUD Apps** | 0.2.11 | Turn signals, native CarPlay ETA, and now-playing information |
+| **Waze ETA iOS** | 0.3.16 | Waze ETA, turns, roundabout exit number, lane guidance and forks |
+| **Speed Limit Romania** | 1.6.0 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
+| **Cluster Logo** | 0.1.9 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones and an optional Christmas hat |
+| **Drive Temps** | 0.1.6 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
 | **Waze CarPlay Reader** | 0.3.4 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
 
@@ -34,11 +34,15 @@ Settings saved before driving-mode layouts existed became the XtraBoost layout, 
 
 On the HUD, these apps draw in the renderer's top layer class, so a theme that brings its own HUD in one driving mode does not cover them. They never use an exclusive layer or take the HUD from another app. If an item is still hidden, **Metil's HUD Apps** reports the reason in its HUD renderer row.
 
+## Drive Temps
+
+Readings are blue with a warm-up bar and leave once warm. A reading comes back in red, with a short pulse, at 140 °C engine oil, 115 °C coolant or 120 °C gearbox oil, and leaves again 5 °C lower. The limits are adjustable estimates: no published values were found for this car, so they sit below the protection limits BMW documents for other models ([N54 engine](https://mbworld.org/forums/attachments/w211-amg/120980d1199122986-bmw-unveils-new-bi-turbo-v8-engine-pages-n54-engine-2.pdf), [hybrid gearbox](https://static.nhtsa.gov/odi/tsbs/2016/MC-10151357-9999.pdf)). The car's own warnings always come first. Alerts need the sensor and at least one display switched on.
+
 ## Waze ETA iOS
 
 Enable arrival and maneuvers independently for the windshield HUD and the full instrument cluster. The card can stay visible when you change the cluster view. Keep an active Waze route visible on the centre CarPlay screen. The reader samples approximately every four seconds and supports the tested 8:3 CarPlay layout. Use the built-in demos to position ETA, left and right turns, roundabouts, lanes and forks independently of Waze.
 
-Cluster ETA and maneuver cards use nearly opaque charcoal backgrounds with rounded corners and a soft drop shadow. Their backgrounds fit the guidance and let a little of the map colour show through. ETA renders to a 1080 × 192 texture at 4× scale and sends only the changed region when the label updates. The HUD and maneuver overlays use 3× textures. The reader schedules one capture at a time, only while an app requests data and the CarPlay capture gate permits it. Capture failures back off from 8 to 24 seconds. ETA-only mode skips maneuver OCR.
+Cluster ETA and maneuver cards use the dark, square label of the other apps with a soft drop shadow. Their backgrounds fit the guidance and let a little of the map colour show through. ETA renders to a 1080 × 192 texture at 4× scale and sends only the changed region when the label updates. The HUD and maneuver overlays use 3× textures. The reader schedules one capture at a time, only while an app requests data and the CarPlay capture gate permits it. Capture failures back off from 8 to 24 seconds. ETA-only mode skips maneuver OCR.
 
 - For a fork, the recommended branch is white and the other branch is muted. A roundabout shows the exit number inside a small circle next to the distance.
 - Experimental lane recognition looks for the lane row inside the full-screen Waze maneuver card. It can distinguish a recommended turn within a lane that also allows going straight. Unrecognized rows and rows without a distinguishable recommendation are omitted.

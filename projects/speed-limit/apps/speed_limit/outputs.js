@@ -29,12 +29,15 @@ const TARGETS = {
     panel: { w: 1920, h: 720, cx: 816, cy: 525, size: 'clusterSize', x: 'clusterX', y: 'clusterY', def: 110, pillLeft: true },
 };
 const FADE_MS = 400;
+const SHOW_MS = 240;            // a sign coming or going
 
 class Outputs {
     /** opts.cr: options for the cluster-render client ({ path, check }: tests) */
     constructor(appId, log, settings, opts) {
         this.appId = appId;
         this.crOpts = (opts && opts.cr) || undefined;
+        this.showMs = opts && opts.showMs !== undefined ? opts.showMs : SHOW_MS;
+        this.showTimer = null;
         this.log = log || { info() {}, warn() {} };
         this.settings = settings;
         this.cr = null;
@@ -74,6 +77,8 @@ class Outputs {
 
     stop() {
         clearTimeout(this.fadeTimer);
+        clearInterval(this.showTimer);
+        this.showTimer = null;
         this.fadeTimer = this.fade = this.junction = null;
         if (!this.cr) return;
         const cr = this.cr;
@@ -157,7 +162,7 @@ class Outputs {
             this._applyNext(t, show && alpha === 1 && !cam && !view.demo ? view.next : null, w, yld);
             this._applyPass(t, show && alpha === 1 && !!view.noOvertaking, w, yld, show && !cam && !!view.next);
             if (!place) {
-                if (L && L.visible) { cr.set(L.ref, { visible: 0 }); L.visible = false; }
+                if (L) this._reveal(L, false);
                 return;
             }
             // the pixels only when the picture changes (limit, size, default, over, the camera's distance step): not
@@ -165,6 +170,7 @@ class Outputs {
             const key = [view.limit, w.size, !!view.inferred, !!view.over, !!view.demo, cam, w.pillLeft].join(':');
             const sign = L && L.size === w.size && L.W === w.W && L.key === key ? null
                 : drawSign(view.limit, { size: w.size, inferred: view.inferred, over: view.over, demo: view.demo, camera: cam, pillLeft: w.pillLeft });
+            const level = this._startLevel(L);
             if (L && (L.size !== w.size || L.W !== w.W)) {
                 cr.drop(L.ref);
                 delete this.layerStates[L.ref];
@@ -172,17 +178,18 @@ class Outputs {
             }
             if (!L) {
                 // on the HUD the top class, over a theme's own HUD; on the cluster the overlays, as before
-                const ref = cr.image(Object.assign({ target: t, class: t === 'hud' ? 'alert' : 'overlay', z: (t === 'hud' ? 900 : 0) + 20, iw: w.W * TEXTURE_SCALE, ih: w.size * TEXTURE_SCALE, sampling: 'bilinear', opacity: alpha,
-                    fps: t === 'hud' ? 20 : 4, visible: 1, contend: 0, yield: yld }, place));
-                L = this.layers[t] = { ref, size: w.size, W: w.W, place, key: '', visible: true, yld, alpha };
+                const ref = cr.image(Object.assign({ target: t, class: t === 'hud' ? 'alert' : 'overlay', z: (t === 'hud' ? 900 : 0) + 20, iw: w.W * TEXTURE_SCALE, ih: w.size * TEXTURE_SCALE, sampling: 'bilinear', opacity: alpha * level,
+                    fps: 20, visible: 1, contend: 0, yield: yld }, place));
+                L = this.layers[t] = { ref, size: w.size, W: w.W, place, key: '', visible: true, yld, alpha, level };
+                this._revealing();
             } else {
                 if (L.place.x !== place.x || L.place.y !== place.y || L.place.w !== place.w || L.place.h !== place.h) {
                     cr.set(L.ref, place);
                     L.place = place;
                 }
                 if (L.yld !== yld) { cr.set(L.ref, { yield: yld }); L.yld = yld; }
-                if (L.alpha !== alpha) { cr.set(L.ref, { opacity: alpha }); L.alpha = alpha; }
-                if (!L.visible) { cr.set(L.ref, { visible: 1 }); L.visible = true; }
+                if (L.alpha !== alpha) { L.alpha = alpha; cr.set(L.ref, { opacity: this._opacity(L) }); }
+                this._reveal(L, true);
             }
             if (sign) { cr.pixels(L.ref, sign.px); L.key = key; }
         });
@@ -199,9 +206,10 @@ class Outputs {
             if (w.y + g.dy >= 0) place = { x: Math.max(0, w.x + g.dx), y: w.y + g.dy, w: g.w, h: g.d };
         }
         if (!place) {
-            if (L && L.visible) { cr.set(L.ref, { visible: 0 }); L.visible = false; }
+            if (L) this._reveal(L, false);
             return;
         }
+        const level = this._startLevel(L);
         if (L && (L.place.w !== place.w || L.place.h !== place.h)) {
             cr.drop(L.ref);
             delete this.layerStates[L.ref];
@@ -210,13 +218,14 @@ class Outputs {
         }
         if (!L) {
             const hud = surface === 'hud';
-            const ref = cr.image(Object.assign({ target: surface, class: hud ? 'alert' : 'overlay', z: (hud ? 900 : 0) + 19, iw: place.w * TEXTURE_SCALE, ih: place.h * TEXTURE_SCALE, sampling: 'bilinear', opacity: 1,
-                fps: 4, visible: 1, contend: 0, yield: yld }, place));
-            L = this.layers[key] = { ref, place, key: '', visible: true, yld };
+            const ref = cr.image(Object.assign({ target: surface, class: hud ? 'alert' : 'overlay', z: (hud ? 900 : 0) + 19, iw: place.w * TEXTURE_SCALE, ih: place.h * TEXTURE_SCALE, sampling: 'bilinear', opacity: level,
+                fps: 20, visible: 1, contend: 0, yield: yld }, place));
+            L = this.layers[key] = { ref, place, key: '', visible: true, yld, level };
+            this._revealing();
         } else {
             if (L.place.x !== place.x || L.place.y !== place.y) { cr.set(L.ref, place); L.place = place; }
             if (L.yld !== yld) { cr.set(L.ref, { yield: yld }); L.yld = yld; }
-            if (!L.visible) { cr.set(L.ref, { visible: 1 }); L.visible = true; }
+            this._reveal(L, true);
         }
         const picture = [next.limit, next.text, w.size, left].join(':');
         if (L.key !== picture) { cr.pixels(L.ref, nextFrame(next, w.size, left).px); L.key = picture; }
@@ -241,9 +250,10 @@ class Outputs {
             }
         }
         if (!place) {
-            if (L && L.visible) { cr.set(L.ref, { visible: 0 }); L.visible = false; }
+            if (L) this._reveal(L, false);
             return;
         }
+        const level = this._startLevel(L);
         if (L && L.place.w !== place.w) {
             cr.drop(L.ref);
             delete this.layerStates[L.ref];
@@ -251,15 +261,52 @@ class Outputs {
             L = null;
         }
         if (!L) {
-            const ref = cr.image(Object.assign({ target: surface, class: hud ? 'alert' : 'overlay', z: (hud ? 900 : 0) + 18, iw: place.w * TEXTURE_SCALE, ih: place.h * TEXTURE_SCALE, sampling: 'bilinear', opacity: 1,
-                fps: 4, visible: 1, contend: 0, yield: yld }, place));
-            this.layers[key] = { ref, place, visible: true, yld };
+            const ref = cr.image(Object.assign({ target: surface, class: hud ? 'alert' : 'overlay', z: (hud ? 900 : 0) + 18, iw: place.w * TEXTURE_SCALE, ih: place.h * TEXTURE_SCALE, sampling: 'bilinear', opacity: level,
+                fps: 20, visible: 1, contend: 0, yield: yld }, place));
+            this.layers[key] = { ref, place, visible: true, yld, level };
+            this._revealing();
             cr.pixels(ref, passFrame(place.w).px);
             return;
         }
         if (L.place.x !== place.x || L.place.y !== place.y) { cr.set(L.ref, place); L.place = place; }
         if (L.yld !== yld) { cr.set(L.ref, { yield: yld }); L.yld = yld; }
-        if (!L.visible) { cr.set(L.ref, { visible: 1 }); L.visible = true; }
+        this._reveal(L, true);
+    }
+
+    /** A new layer comes in from nothing; one that takes a visible one's place (another size, the camera's label) is there at once. */
+    _startLevel(L) { return !this.showMs || L && L.visible ? 1 : 0; }
+
+    /** Bring a layer in or out over showMs; hidden for good only when it is out. */
+    _reveal(L, on) {
+        if (on === L.visible) return;
+        L.visible = on;
+        if (!this.showMs) { this.cr.set(L.ref, { visible: on ? 1 : 0 }); return; }
+        if (on && !L.level) this.cr.set(L.ref, { visible: 1 });
+        this._revealing();
+    }
+
+    _revealing() {
+        if (this.showTimer !== null || !this.showMs) return;
+        let last = Date.now();
+        this.showTimer = setInterval(() => {
+            const now = Date.now(), move = (now - last) / this.showMs;
+            let busy = false;
+            last = now;
+            for (const key of Object.keys(this.layers)) {
+                const L = this.layers[key], goal = L.visible ? 1 : 0;
+                if (L.level === undefined || L.level === goal) continue;
+                L.level = goal ? Math.min(1, L.level + move) : Math.max(0, L.level - move);
+                this.cr.set(L.ref, L.level ? { opacity: this._opacity(L) } : { visible: 0 });
+                busy = busy || L.level !== goal;
+            }
+            if (!busy) { clearInterval(this.showTimer); this.showTimer = null; }
+        }, 40);
+    }
+
+    /** A layer's opacity: its own share of a priority sign's blend, times how far it has come in. */
+    _opacity(L) {
+        const u = L.level === undefined ? 1 : L.level;
+        return Math.round((L.alpha === undefined ? 1 : L.alpha) * u * u * (3 - 2 * u) * 1000) / 1000;
     }
 
     _applyJunction(surface, blend, yld) {

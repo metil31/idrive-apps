@@ -36,6 +36,7 @@ try {
     Module._load = function (request, parent, isMain) {
         if (parent && path.dirname(parent.filename) === appDir) {
             if (request === './kit/mgu') return { run: value => { implementation = value; } };
+            if (request === './kit/fade-render') return { withFade: Client => Client };
             if (request === './cluster_render_client') return { ClusterRender: Renderer };
             if (request.startsWith('./kit/')) return require(path.join(runtimeDir, request.slice(6)));
         }
