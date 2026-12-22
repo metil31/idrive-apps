@@ -1,0 +1,61 @@
+{
+  "id": "nav_probe",
+  "title": "Nav Data Test",
+  "description": "Temporary test: shows whether the phone's navigation app sends turns to the car. Reads only.",
+  "version": "0.1.0",
+  "language": "en",
+  "license": "MIT",
+  "vendor": "custom",
+  "loggingId": "NVPB",
+  "mguHmi": ["ID7"],
+  "autostart": true,
+  "discover": {
+    "watch": ["\\.navigation\\.[a-z0-9]+\\.(GuidanceEventList|ProjectedModeGuiding|Guidance)$"],
+    "list": ["\\.navigation\\..*([Gg]uid|[Ll]ane|[Mm]aneu|[Rr]oute|Sign|Speed)"]
+  },
+  "signals": {
+    "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
+      "_instances": "CarPlayManagerInst1",
+      "_optional": "CarPlay guidance state",
+      "projectedGuidanceActive": "rs",
+      "projectedGuidanceMetadataAvailable": "rs"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "menu",
+      "title": "Nav Data Test",
+      "settings": true,
+      "items": [
+        ["dropdown", "APP_LANGUAGE", "Language", ["English", "Romana"]],
+        ["text", "NP_ACTIVE", "Phone route active: -"],
+        ["text", "NP_META", "The app sends directions: -"],
+        ["text", "NP_FOUND", "Guidance services in this car: -"],
+        ["text", "NP_COUNT", "Messages received: -"],
+        ["text", "NP_TURN", "Next turn: -"],
+        ["button", "NP_QR_SHOW", "Show the result as QR codes"]
+      ]
+    },
+    {
+      "name": "NP_QR",
+      "kind": "canvas",
+      "title": "Result",
+      "graphic": "NP_QR_GFX",
+      "buttons": [["NP_QR_PREV", "Previous"], ["NP_QR_NEXT", "Next"], ["NP_QR_SIZE", "Size: Medium"]]
+    }
+  ],
+  "settings": [
+    {"key": "menuLanguage", "label": "Language", "type": "choice", "default": "ro", "options": [["en", "English"], ["ro", "Romana"]], "hidden": true},
+    {"key": "renderer", "label": "Renderer", "type": "choice", "default": "software", "options": [["software", "Software"]], "hidden": true}
+  ],
+  "config": {
+    "menuRomanian": {
+      "APP_LANGUAGE": ["Limba", ["English", "Romana"]],
+      "NP_ACTIVE": ["Traseu activ pe telefon: -"], "NP_META": ["Aplicatia trimite indicatii: -"],
+      "NP_FOUND": ["Servicii de ghidaj in masina: -"], "NP_COUNT": ["Mesaje primite: -"], "NP_TURN": ["Urmatorul viraj: -"],
+      "NP_QR_SHOW": ["Arata rezultatul ca coduri QR"], "NP_QR_TITLE": ["Rezultat"],
+      "NP_QR_PREV": ["Anterior"], "NP_QR_NEXT": ["Urmator"], "NP_QR_SIZE": ["Marime: Medie"]
+    }
+  }
+}
