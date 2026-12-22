@@ -13,6 +13,7 @@ class Renderer extends EventEmitter {
     constructor() {
         super();
         this.calls = []; this.decor = []; this.shine = []; this.snow = 0; this.decorDrops = 0;
+        this.glow = []; this.streak = []; this.levels = []; this.gone = []; this.runs = 0;
         Renderer.clients.push(this);
     }
     connect() {
@@ -21,17 +22,21 @@ class Renderer extends EventEmitter {
         this.emit('ready');
     }
     image(args) {
-        if (args.z === 13) { this.decor.push(args); return 2; }
+        if (args.z === 14) { this.decor.push(args); return 2; }
+        if (args.z === 13) { this.glow.push(args); return 3; }
+        if (args.z === 11) { this.streak.push(args); return 4; }
         this.calls.push(['image', args]); return 1;
     }
     pixels(ref, dirty, bytes) {
         if (ref === 2) this.snow++;
+        else if (ref === 3) this.glowBytes = Buffer.from(bytes);
+        else if (ref === 4) this.runs++;
         else if (dirty) this.shine.push([dirty[0], Buffer.from(bytes)]);
         else this.calls.push(['pixels', bytes.length]);
         return true;
     }
-    set(ref, rect) { this.calls.push(['set', rect]); }
-    drop(ref) { if (ref === 2) this.decorDrops++; else this.calls.push(['drop']); }
+    set(ref, rect) { if (ref === 3) { this.levels.push(rect.opacity); return; } if (ref === 4) return; this.calls.push(['set', rect]); }
+    drop(ref) { if (ref === 2) this.decorDrops++; else if (ref > 2) this.gone.push(ref); else this.calls.push(['drop']); }
     close() { this.calls.push(['close']); this.ready = false; }
 }
 Renderer.clients = [];
@@ -258,6 +263,27 @@ async function main() {
     assert.strictEqual(last.calls.filter(call => call[0] === 'image').length, silver + 1);
     await new Promise(resolve => setTimeout(resolve, 1900));
     assert.ok(last.shine.length > shone + 10);
+    // the glow breathes by opacity and leaves the letters free; the streaks ran at the entry, then went
+    const breaths = last.levels.filter(level => level !== undefined);
+    assert.ok(breaths.length > 8 && Math.min(...breaths) >= 0.45 && Math.max(...breaths) - Math.min(...breaths) > 0.3, String(breaths));
+    const halo = last.glow[last.glow.length - 1];
+    assert.ok(last.glowBytes.some((value, index) => index % 4 === 3 && value > 120) && last.glowBytes.length === halo.iw * halo.ih * 4);
+    const bright = last.streak.length;
+    assert.ok(bright > 0 && last.runs > 15);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    assert.ok(last.gone.includes(4), 'the streaks end by themselves');
+    const ended = last.runs;
+    actions.CL_STREAKS({ row: 2 });
+    await new Promise(resolve => setTimeout(resolve, 300));
+    assert.ok(last.runs > ended && last.streak.length === bright + 1, 'or run all the time');
+    actions.CL_STREAKS({ row: 0 });
+    actions.CL_GLOW();
+    const still = [last.runs, last.levels.length];
+    await new Promise(resolve => setTimeout(resolve, 300));
+    assert.deepStrictEqual([last.runs, last.levels.length], still, 'both off');
+    const shown = last.calls.filter(call => call[0] === 'image').length;
+    actions.CL_BOOST({ row: 2 });
+    assert.strictEqual(last.calls.filter(call => call[0] === 'image').length, shown + 1, 'carbon');
     actions.CL_SHINE(); actions.CL_BOOST({ row: 0 });
     const quiet = last.shine.length;
     hooks.statusFESVehicleDynamicSwitchHMI({ actualValueModeDrivingExperience: 4 });

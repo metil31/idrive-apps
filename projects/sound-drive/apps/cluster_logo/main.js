@@ -12,14 +12,17 @@ const { plan, draw } = require('./badge');
 const { drawOverlay, overlayPadding, hatFor, downsample } = require('./badge-overlay');
 const { Decor, LIGHTS } = require('./decor');
 const { shineFrame, SHINE_MS } = require('./shine');
+const { drawGlow, breath, streakBox, drawStreaks, RUN_MS } = require('./boost');
 
 const PANEL = { w: 1920, h: 720, x: 960, y: 83 };
 const SIZES = [14, 18, 22, 26, 30, 34, 38, 44, 50, 56];
 const CONDITION = 'de.bmw.infrastructure.VehicleCondition';
 const DIRECTIONS = [['LEFT', 'x', -10], ['RIGHT', 'x', 10], ['UP', 'y', -10], ['DOWN', 'y', 10]];
 const DEFAULT_SIZE = 4;
-const TONE_KEYS = ['light', 'medium', 'dark', 'shadowline'];
-const BOOST_KEYS = ['same', 'shadowline'];
+const TONE_KEYS = ['light', 'medium', 'dark', 'shadowline', 'carbon'];
+const BOOST_KEYS = ['same', 'shadowline', 'carbon'];
+const STREAK_KEYS = ['off', 'entry', 'always'];
+const GLOW_STEP_MS = 100, STREAK_STEP_MS = 50, KEPT_PICTURES = 4;
 const SHINE_STEP_MS = 40, SHINE_AFTER_MS = 500, SNOW_STEP_MS = 100, LIGHTS_STEP_MS = 200;
 // what each driving mode keeps of its own: Sport's values are the settings themselves, Comfort's are its own
 const PROFILE = { keys: ['enabled', 'logo', 'x', 'y', 'size'], enables: ['enabled'] };
@@ -43,9 +46,13 @@ function toneOf(settings) {
 
 const isBoost = settings => settings.driving() !== null && settings.profile() === 'sport';
 
+const boostLook = settings => BOOST_KEYS.includes(settings.get('boostLook')) ? settings.get('boostLook') : 'shadowline';
+const streaksOf = settings => STREAK_KEYS.includes(settings.get('boostStreaks')) ? settings.get('boostStreaks') : 'entry';
+
 /** The tone shown: XtraBoost may have its own. */
 function shownTone(settings) {
-    return isBoost(settings) && settings.get('boostLook') !== 'same' ? 'shadowline' : toneOf(settings);
+    const look = isBoost(settings) ? boostLook(settings) : 'same';
+    return look === 'same' ? toneOf(settings) : look;
 }
 
 const lightsOf = settings => LIGHTS.includes(settings.get('lightsColor')) ? settings.get('lightsColor') : LIGHTS[0];
@@ -67,6 +74,8 @@ function background(ctx) {
     const models = new Set([].concat(...catalog(spec).map(item => item[3].slice(1))));
     let ready = false, client, layer, art, master, overlay, badge, hatImage, lastLook, stopped = false;
     let decor = null, shine = null, shineDue = true, wasBoost = false, wasDemo = false;
+    let glow = null, streaks = null, streaksUntil = 0;
+    const pictures = new Map();         // look and height -> { overlay, badge, hatImage }: a change of mode redraws nothing twice
     const demo = displayPreview(signals, log, () => ready && !stopped, refresh);
 
     function dropDecor(keepLayer) {
@@ -76,6 +85,15 @@ function background(ctx) {
         decor = null;
     }
 
+    function dropBoost(keepLayers) {
+        for (const effect of [glow, streaks]) {
+            if (!effect) continue;
+            clearInterval(effect.timer);
+            if (!keepLayers) client.drop(effect.ref);
+        }
+        glow = streaks = null;
+    }
+
     function stopShine() {
         if (shine) { clearTimeout(shine.wait); clearInterval(shine.timer); }
         shine = null;
@@ -83,6 +101,7 @@ function background(ctx) {
 
     function close() {
         dropDecor(true);
+        dropBoost(true);
         stopShine();
         shineDue = true;            // each time the badge appears
         if (client) client.close();
@@ -106,8 +125,7 @@ function background(ctx) {
         const look = [logo, tone, hat].join('|');
         if (lastLook !== look) {
             art = plan(logo);
-            master = draw(art, tone);
-            overlay = null;
+            master = overlay = null;
             lastLook = look;
         }
         const { x, y, w, h } = placement(settings, art);
@@ -122,9 +140,14 @@ function background(ctx) {
         }
         if (!layer) {
             if (!overlay || overlay.h !== rect.h) {
-                hatImage = hat ? hatFor(art, h) : null;
-                badge = downsample(master, w, h);
-                overlay = drawOverlay(master, w, h, hatImage, badge);
+                const name = look + '|' + h;
+                if (!pictures.has(name)) {
+                    if (!master) master = draw(art, tone);
+                    const worn = hat ? hatFor(art, h) : null, letters = downsample(master, w, h);
+                    if (pictures.size >= KEPT_PICTURES) pictures.delete(pictures.keys().next().value);
+                    pictures.set(name, { hatImage: worn, badge: letters, overlay: drawOverlay(master, w, h, worn, letters) });
+                }
+                ({ overlay, badge, hatImage } = pictures.get(name));
             }
             const ref = client.image(Object.assign({
                 target: 'panel', klass: 'overlay', z: 12, iw: overlay.w, ih: overlay.h,
@@ -142,13 +165,57 @@ function background(ctx) {
             layer.rect = rect;
         }
         const boost = isBoost(settings), previewing = !!demo.current();
-        if (boost && !wasBoost || previewing && !wasDemo) shineDue = true;
+        if (boost && !wasBoost || previewing && !wasDemo) { shineDue = true; streaksUntil = Date.now() + SHINE_AFTER_MS + RUN_MS; }
         wasBoost = boost; wasDemo = previewing;
         if (layer && shineDue) {
             shineDue = false;
             if (settings.get('shine') !== false) startShine(pad);
         }
+        updateBoost(x, y, h, look, boost);
         updateDecor(x, y, w, h, hat);
+    }
+
+    // XtraBoost: the red glow breathes by its opacity alone, one picture for all of it; the streaks are drawn as they run
+    function updateBoost(x, y, h, look, boost) {
+        const name = look + '|' + h, now = Date.now();
+        if (glow && (glow.name !== name || !boost || settings.get('boostGlow') === false) || streaks && streaks.h !== h) dropBoost();
+        if (!layer || !boost) { dropBoost(); return; }
+        const at = box => ({ x: x + box.x, y: y + box.y, w: box.w, h: box.h });
+        const follow = effect => {
+            const rect = at(effect.box);
+            if (rect.x !== effect.rect.x || rect.y !== effect.rect.y) { client.set(effect.ref, rect); effect.rect = rect; }
+        };
+        if (glow) follow(glow);
+        else if (settings.get('boostGlow') !== false) {
+            const picture = pictures.get(name) || { badge, hatImage };
+            const box = picture.glow || (picture.glow = drawGlow(picture.badge, picture.hatImage)), rect = at(box), { image } = box;
+            const ref = client.image(Object.assign({ target: 'panel', klass: 'overlay', z: 13, iw: image.w, ih: image.h,
+                sampling: 'bilinear', contend: 0, yield: 1 }, rect));
+            if (ref && client.pixels(ref, null, Buffer.from(image.d.buffer, image.d.byteOffset, image.d.byteLength))) {
+                const from = now + SHINE_AFTER_MS;
+                glow = { ref, name, box, rect, timer: setInterval(() => {
+                    // the fade in ends at full brightness: the breath starts there
+                    if (client && client.ready && Date.now() >= from) client.set(ref, { opacity: Math.round(100 * breath(Date.now() - from + 1300)) / 100 });
+                }, GLOW_STEP_MS) };
+            } else if (ref) client.drop(ref);
+        }
+        const mode = streaksOf(settings), wanted = mode === 'always' || mode === 'entry' && now < streaksUntil;
+        if (streaks && !wanted) { clearInterval(streaks.timer); client.drop(streaks.ref); streaks = null; }
+        if (streaks) { follow(streaks); return; }
+        if (!wanted) return;
+        const box = streakBox(h), rect = at(box);
+        const ref = client.image(Object.assign({ target: 'panel', klass: 'overlay', z: 11, iw: box.w, ih: box.h,
+            sampling: 'bilinear', fps: 20, contend: 0, yield: 1 }, rect));
+        if (!ref) return;
+        const run = () => {
+            const at = Date.now(), always = streaksOf(settings) === 'always';
+            if (!always && at >= streaksUntil) { refresh(); return; }
+            if (!client || !client.ready) return;
+            const { d } = drawStreaks(h, at, always ? 0.75 : Math.min(1, (streaksUntil - at) / 500));
+            client.pixels(ref, null, Buffer.from(d.buffer, d.byteOffset, d.byteLength));
+        };
+        streaks = { ref, h, box, rect, timer: setInterval(run, STREAK_STEP_MS) };
+        run();
     }
 
     // the band of light: at the start, on going into XtraBoost and in the preview
@@ -177,7 +244,7 @@ function background(ctx) {
             const unit = h / art.height;
             const drawing = new Decor(w, h, { snow, lights, hat: hat ? { left: (art.hatX - 48) * unit, right: (art.hatX + 72) * unit } : null });
             const rect = at(drawing.box);
-            const ref = client.image(Object.assign({ target: 'panel', klass: 'overlay', z: 13, iw: rect.w, ih: rect.h,
+            const ref = client.image(Object.assign({ target: 'panel', klass: 'overlay', z: 14, iw: rect.w, ih: rect.h,
                 sampling: 'nearest', fps: 10, contend: 0, yield: 1 }, rect));
             if (!ref) return;
             const show = () => {
@@ -236,6 +303,8 @@ function start(ctx) {
     ui.onClick('CL_LIGHTS', () => settings.set('lights', settings.get('lights') !== true));
     ui.onClick('CL_LIGHTS_COLOR', ({ row }) => { if (LIGHTS[row]) settings.set('lightsColor', LIGHTS[row]); });
     ui.onClick('CL_SHINE', () => settings.set('shine', settings.get('shine') === false));
+    ui.onClick('CL_GLOW', () => settings.set('boostGlow', settings.get('boostGlow') === false));
+    ui.onClick('CL_STREAKS', ({ row }) => { if (STREAK_KEYS[row]) settings.set('boostStreaks', STREAK_KEYS[row]); });
     ui.onClick('CL_BOOST', ({ row }) => { if (BOOST_KEYS[row]) settings.set('boostLook', BOOST_KEYS[row]); });
     ui.onClick('CL_SILVER', ({ row }) => { if (TONE_KEYS[row]) settings.set('silver', TONE_KEYS[row]); });
     const slider = ui.comp('CL_SIZE');
@@ -276,7 +345,9 @@ function start(ctx) {
         write('CL_LIGHTS', settings.get('lights') === true, value => ui.checked('CL_LIGHTS', value));
         write('CL_LIGHTS_COLOR', LIGHTS.indexOf(lightsOf(settings)), value => ui.selected('CL_LIGHTS_COLOR', value));
         write('CL_SHINE', settings.get('shine') !== false, value => ui.checked('CL_SHINE', value));
-        write('CL_BOOST', settings.get('boostLook') === 'same' ? 0 : 1, value => ui.selected('CL_BOOST', value));
+        write('CL_GLOW', settings.get('boostGlow') !== false, value => ui.checked('CL_GLOW', value));
+        write('CL_STREAKS', STREAK_KEYS.indexOf(streaksOf(settings)), value => ui.selected('CL_STREAKS', value));
+        write('CL_BOOST', BOOST_KEYS.indexOf(boostLook(settings)), value => ui.selected('CL_BOOST', value));
         write('CL_SILVER', TONE_KEYS.indexOf(toneOf(settings)), value => ui.selected('CL_SILVER', value));
         write('CL_SIZE', step, value => {
             ui.cells('CL_SIZE', 0, { TextDescription: t('Height ', 'Inaltime ') + SIZES[value] + ' px' });

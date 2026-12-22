@@ -119,4 +119,4 @@ function drawOverlay(master, width, height, hat, badge = downsample(master, widt
     return canvas;
 }
 
-module.exports = { drawOverlay, hatFor, overlayPadding, downsample };
+module.exports = { drawOverlay, hatFor, overlayPadding, downsample, blurMask };
