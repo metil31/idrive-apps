@@ -374,7 +374,7 @@ async function testHud() {
         './kit/car': { conditionOf: (n) => n },
         './kit/canvas': { ScaledCanvas: RecordingCanvas },
         './kit/cluster-panel': require('../runtime/cluster-panel'),
-        './kit/bend-arrow': require('../runtime/bend-arrow'),
+        './kit/bend-arrow': require('../runtime/bend-arrow'), './kit/arrival-flag': require('../runtime/arrival-flag'),
         './kit/oem-label': recordingLabel, './kit/fade-render': { withFade: Client => Client },
         './cluster_render_client': { ClusterRender: Renderer },
     };
@@ -554,6 +554,28 @@ async function testHud() {
     assert.ok(!timers.has(mover), 'nothing is redrawn between readings any more');
     acceptSpeed({ speedVehicleCentreOfGravity: 1 });
     assert.strictEqual(service.preview.current(), null);
+    // the last metres: a waving flag in place of the arrival, then "Arrived" when the route ends there
+    const at = () => Date.now() + later;
+    payload = { eta: { ...activePayload.eta, distance: '420 m', at: at() }, turn: null };
+    tick(); await flush();
+    const flag = targets[targets.length - 1], flagRef = targets.length;
+    assert.deepStrictEqual([flag.iw, flag.ih, flag.target], [540, 96, 'panel']);
+    const waved = frames.get(flagRef);
+    later += 300; mover();
+    assert.ok(!waved.equals(frames.get(flagRef)), 'it waves');
+    const count = targets.length;
+    payload = { eta: { ...activePayload.eta, distance: '60 m', at: at() }, turn: null };
+    tick(); await flush();
+    payload = { eta: null, turn: null };
+    tick(); await flush();
+    assert.strictEqual(targets.length, count, 'arrived: the same card');
+    later += 4500; mover(); await flush();
+    assert.ok(dropped.includes(flagRef) || !timers.has(mover), 'and it goes');
+    payload = { eta: { ...activePayload.eta, distance: '900 m', at: at() }, turn: null };
+    tick(); await flush();
+    assert.strictEqual(targets[targets.length - 1].iw, 270 * 4, 'the times as before from farther away');
+    payload = { eta: null, turn: null };
+    tick(); await flush();
     onVisible('MAIN', false);
     acceptCondition({ statusConditionVehicle: 5 });
     await flush();

@@ -81,15 +81,16 @@ function overlayPadding(height) {
 }
 
 /** The hat for a badge this high, with its brim on the badge's top edge at hatX: { image, x, y } from the badge's corner. */
-function hatFor(art, height) {
+function hatFor(art, height, sway = 0) {
     const unit = height / art.height;
     const w = Math.round(WIDTH * unit), h = Math.round(HEIGHT * unit);
-    return { image: downsample(drawHat(4), w, h),
+    return { image: downsample(drawHat(4, sway), w, h),
         x: Math.round((art.hatX - REST[0]) * unit), y: Math.round((1 - REST[1]) * unit) };
 }
 
-/** hat (hatFor, optional) is drawn in the margin above: the badge keeps its place and size. */
-function drawOverlay(master, width, height, hat, badge = downsample(master, width, height)) {
+/** hat (hatFor) and snow (snowCap), both optional, are drawn in the margin above: the badge keeps its place and size.
+ * The picture's `bare` is the same without the hat, for the hat to move over. */
+function drawOverlay(master, width, height, hat, badge = downsample(master, width, height), snow = null) {
     const pad = overlayPadding(height);
     const canvas = new Canvas(width + 2 * pad, height + 2 * pad);
 
@@ -115,6 +116,8 @@ function drawOverlay(master, width, height, hat, badge = downsample(master, widt
     if (hat) outline.blit(hat.image, pad + hat.x + 1, pad + hat.y + 2);
     blendMask(canvas, outline, 1.7, [0, 0, 5, 212]);
     canvas.blit(badge, pad, pad);
+    if (snow) canvas.blit(snow.image, pad, pad + snow.y);
+    if (hat) canvas.bare = Uint8Array.from(canvas.d);
     if (hat) canvas.blit(hat.image, pad + hat.x, pad + hat.y);
     return canvas;
 }

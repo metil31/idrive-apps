@@ -31,7 +31,7 @@ function wireMenu(ctx) {
         if (!ui.isVisible('HUD_MEDIA')) return;
         if (language.render('HUD_MEDIA')) clear();
         renderDemo('HUD_MEDIA', (method, id, value) => write(method + id, value, v => ui[method](id, v)));
-        for (const [id, key] of [['MR_ENABLED', 'enabled'], ['MR_ART', 'albumArt']]) {
+        for (const [id, key] of [['MR_ENABLED', 'enabled'], ['MR_ART', 'albumArt'], ['MR_COLOR', 'color']]) {
             write(id, !!settings.get(key), (value) => ui.checked(id, value));
         }
         write('show', Math.max(0, OUTPUTS.indexOf(settings.get('show'))), (value) => ui.selected('MR_SHOW', value));
@@ -66,6 +66,7 @@ function wireMenu(ctx) {
     }
 
     ui.onClick('MR_ENABLED', () => set('enabled', !settings.get('enabled')));
+    ui.onClick('MR_COLOR', () => set('color', !settings.get('color')));
     ui.onClick('MR_ART', () => set('albumArt', !settings.get('albumArt')));
     ui.onClick('MR_SHOW', (event) => { if (OUTPUTS[event.row]) set('show', OUTPUTS[event.row]); });
     for (const part of parts) {

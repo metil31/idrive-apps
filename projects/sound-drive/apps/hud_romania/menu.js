@@ -65,6 +65,7 @@ function wireMenu({ app, ui, settings, background, language, preview, renderDemo
             if (language.render('HUD_IND')) drawn.clear();
             const view = s ? s.view() : { direction: 'off' };
             write('checked', 'HR_IND', !!settings.get('indicators'));
+            write('checked', 'HR_STREAKS', settings.get('turnStreaks') !== false);
             // during the demo, what the renderer says of the HUD: shown, or why not
             write('text', 'HR_IND_STATUS', preview && preview.selected() === 'indicators' ? rendererText(s, t) : t(...(LABELS[view.direction] || LABELS.off)));
             write('text', 'HR_POSITION', t('Position: X ', 'Pozitie: X ') + get('indicatorX') + ', Y ' +
@@ -87,6 +88,7 @@ function wireMenu({ app, ui, settings, background, language, preview, renderDemo
             renderDemo('HUD_ETA', write);
         }
     }
+    ui.onClick('HR_STREAKS', () => set('turnStreaks', settings.get('turnStreaks') === false));
     ui.onClick('HR_IND', () => set('indicators', !settings.get('indicators')));
     ui.onClick('HR_ETA', () => set('eta', !settings.get('eta')));
     for (const [name, [key, delta]] of Object.entries(MOVES)) {

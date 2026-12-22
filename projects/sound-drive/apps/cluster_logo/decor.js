@@ -1,6 +1,7 @@
 'use strict';
 
 const { Canvas } = require('./kit/canvas');
+const { fill } = require('./kit/indicators');
 
 /**
  * decor.js - slow snow round the badge and a string of lights under it, in a picture of their own over the badge's.
@@ -15,6 +16,7 @@ const COLORS = {
 const LOOP_MS = 8000;           // one fall of the snow, one round of the lights
 const FLAKES = 30, LEVELS = 12;
 const SIDE = 0.75, ABOVE = 1.05, BELOW = 1.7;
+const SIGNAL = [255, 150, 30];
 const WIRE = '#38473f', SOCKET = '#2f3a34';
 const fraction = value => value - Math.floor(value);
 
@@ -55,12 +57,15 @@ class Decor {
         return this.sprites.get(key);
     }
 
-    frame(ms) {
+    /** signal: { direction: 'left' | 'right' | 'both', phase }, the car indicating: that side's lights blink with it */
+    frame(ms, signal = null) {
         const t = fraction(ms / LOOP_MS), { h, width, box } = this, canvas = new Canvas(box.w, box.h);
         canvas.d.set(this.still.d);
         if (this.colors) for (let lamp = 0; lamp < this.count; lamp++) {
-            const on = 0.5 + 0.5 * Math.sin(2 * Math.PI * (2 * t + lamp % 2 / 2));
-            const sprite = this.lamp(this.colors[lamp % this.colors.length], Math.round(LEVELS * on));
+            const mine = signal && (signal.direction === 'both' || signal.direction === 'left' === lamp < this.count / 2);
+            const on = mine ? fill(signal.phase).light * Math.min(1, signal.phase / 90) :
+                signal ? 0.15 : 0.5 + 0.5 * Math.sin(2 * Math.PI * (2 * t + lamp % 2 / 2));
+            const sprite = this.lamp(mine ? SIGNAL : this.colors[lamp % this.colors.length], Math.round(LEVELS * on));
             canvas.blit(sprite, (lamp + 0.5) * this.step - box.x - sprite.w / 2, h * 1.265 - box.y - sprite.h / 2);
         }
         if (this.snow) for (let flake = 0; flake < FLAKES; flake++) {

@@ -1,36 +1,18 @@
 'use strict';
 
+const { indicator, unwrap, field, number, restOf, CYCLE_MS } = require('./kit/indicators');
+const { NEAR, FRAME_MS } = require('./kit/arrival-flag');
+
+const MOVE_MS = 40;
 const INDICATOR_MS = 8000;
 const ETA_MS = 30000;
-const BLINK_HALF_MS = 400;
 const LIMIT = 7 * 86400;
-const LEFT = [7, 9, 18, 20, 22];
-const RIGHT = [8, 10, 19, 21, 23];
-const MANUAL = {
-    BLINKEN_AUS: 0,
-    TIPP_BLINKEN_LINKS_EIN: 1, TIPP_BLINKEN_RECHTS_EIN: 2,
-    DAUER_BLINKEN_LINKS_EIN: 3, DAUER_BLINKEN_RECHTS_EIN: 4,
-    BEIDSEITIGES_BLINKEN_EIN: 8,
-};
 const METRES = { KM: 1000, METER: 1, MILE_US: 1609.344, MILE_UK: 1609.344, FEET: 0.3048, YARD: 0.9144,
     1: 1000, 2: 1609.344, 3: 1609.344, 4: 1, 5: 0.9144, 6: 0.3048 };
 
-function unwrap(v) {
-    return v && typeof v === 'object' && Object.prototype.hasOwnProperty.call(v, 'value') ? v.value : v;
-}
 function fresh(now, at, maxAge) {
     const age = now - at;
     return age >= 0 && age < maxAge;
-}
-function field(v, key) {
-    v = unwrap(v);
-    if (!v || typeof v !== 'object') return v;
-    return Object.prototype.hasOwnProperty.call(v, key) ? unwrap(v[key]) : undefined;
-}
-function number(v) {
-    v = unwrap(v);
-    if (typeof v === 'string' && /^\d+(?:[.,]\d+)?$/.test(v.trim())) v = Number(v.trim().replace(',', '.'));
-    return typeof v === 'number' && isFinite(v) && v >= 0 && v < 4294967295 ? v : null;
 }
 function bool(v) {
     v = unwrap(v);
@@ -38,21 +20,6 @@ function bool(v) {
     if (v === false || v === 0 || v === 'false' || v === '0') return false;
     return null;
 }
-function indicator(v) {
-    const raw = field(v, 'controlIndicateDirection');
-    const control = typeof raw === 'string' && Object.prototype.hasOwnProperty.call(MANUAL, raw) ? MANUAL[raw] : number(raw);
-    const activeRaw = field(v, 'activeFunctionIndicateDirection');
-    const numeric = number(activeRaw);
-    const active = numeric === null ? activeRaw : numeric;
-    if (control === 8 || active === 6 || active === 'WARNBLINKEN_MANUELL') return 'both';
-    if (control === 1 || control === 3) return 'left';
-    if (control === 2 || control === 4) return 'right';
-    if (LEFT.indexOf(active) >= 0 || /^(DAUERBLINKEN|TIPPBLINKEN|FAS_RICHTUNGSBLINKEN_\w+)_LINKS$/.test(String(active))) return 'left';
-    if (RIGHT.indexOf(active) >= 0 || /^(DAUERBLINKEN|TIPPBLINKEN|FAS_RICHTUNGSBLINKEN_\w+)_RECHTS$/.test(String(active))) return 'right';
-    if (control === 0 || active === 0 || active === 'BLINKEN_AUS') return 'off';
-    return null;
-}
-
 // Read-only CarPlay DestinationInfo fields, as documented by Aref's MIT ETA Bar.
 function waypointList(v) {
     v = unwrap(v);
@@ -190,17 +157,24 @@ class HudState {
     view(now, settings) {
         const direction = this.awake && settings.get('indicators') && fresh(now, this.signalAt, INDICATOR_MS)
             ? this.signal : 'off';
-        const bright = ((now - this.blinkAt) % (2 * BLINK_HALF_MS)) < BLINK_HALF_MS;
-        const eta = this.awake && settings.get('eta') && this.carplayRoute() &&
-            this.route && fresh(now, this.routeAt, ETA_MS) ? routeLabel(this.route, settings.get('menuLanguage') === 'ro') : '';
-        return { direction, bright, eta };
+        const phase = (now - this.blinkAt) % CYCLE_MS, route = this.route;
+        const shown = this.awake && settings.get('eta') && this.carplayRoute() && route && fresh(now, this.routeAt, ETA_MS);
+        return { direction, phase,
+            eta: shown ? routeLabel(route, settings.get('menuLanguage') === 'ro') : '',
+            arrival: shown && route.metres !== null && route.metres > 0 && route.metres <= NEAR ? route.metres : null };
     }
 
+    /** When the picture has to change next: often while something moves in it. */
     nextUpdate(now, view) {
-        const blink = view.direction === 'off' ? Infinity :
-            Math.min(this.signalAt + INDICATOR_MS - now, BLINK_HALF_MS - (now - this.blinkAt) % BLINK_HALF_MS);
-        return Math.min(blink, view.eta ? this.routeAt + ETA_MS - now : Infinity);
+        const signal = view.direction === 'off' ? Infinity :
+            Math.min(this.signalAt + INDICATOR_MS - now, moment(view));
+        return Math.min(signal, view.eta ? this.routeAt + ETA_MS - now : Infinity, view.arrival !== null ? FRAME_MS : Infinity);
     }
 }
 
-module.exports = { HudState, decodeWaypoints, routeLabel, field, indicator, INDICATOR_MS, ETA_MS };
+/** How long the turn signals stay as they are. */
+function moment({ direction, phase }) {
+    return direction === 'both' ? MOVE_MS : Math.max(MOVE_MS, restOf(phase));
+}
+
+module.exports = { HudState, decodeWaypoints, routeLabel, field, indicator, moment, INDICATOR_MS, ETA_MS };

@@ -9,10 +9,10 @@ const MEDIA = 'de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer';
 
 function startService(ctx, deps) {
     const { signals, settings, log, app } = ctx;
-    const out = new MediaOutput(deps.makeMediaClient || deps.makeClient, deps.Canvas, deps.ScaledCanvas);
+    const out = new MediaOutput(deps.makeMediaClient || deps.makeClient, deps.Canvas, deps.ScaledCanvas, undefined, deps.now);
     let awake = false, track = null, playing = false, stopped = false, player = null, wasAvailable = false, timer = null, media;
     const outputTrack = () => settings.get('enabled') && awake && player && player.available && playing ? track : null;
-    const sampleTrack = { title: 'Demo · Midnight Drive', artist: 'Metil' };
+    const sampleTrack = { title: 'Demo · Midnight Drive Through The Carpathians', artist: 'Metil' };
     const tick = () => {
         if (stopped) return;
         const available = !!(player && player.available);
@@ -42,7 +42,13 @@ function startService(ctx, deps) {
         },
     }, log, { pollMs: 10000, poll: () => settings.get('enabled') });
     media = watchRetry(signals, MEDIA, 'CarPlayMedia', {
-        currentItemMetadata: (value) => { track = decodeTrack(value); tick(); },
+        currentItemMetadata: (value) => {
+            const next = decodeTrack(value);
+            if (!next || !track || next.title !== track.title || next.artist !== track.artist) out.setTime(null);     // its own time comes with the next report
+            track = next;
+            tick();
+        },
+        currentItemTime: (value) => { out.setTime(field(value, 'currentItemTime')); tick(); },
         playerState: (value) => { playing = isPlaying(value); tick(); },
     }, log, {
         pollMs: 6000, poll: () => awake && settings.get('enabled'),

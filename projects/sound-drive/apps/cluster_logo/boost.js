@@ -14,8 +14,8 @@ const LINES = 9, LONGEST = 1.7, SLANT = 0.58;
 const RUN_MS = 1500, RUNS_PER_SECOND = 1.1;
 const fraction = value => value - Math.floor(value);
 
-/** badge: the letters at their size on screen; hat: hatFor() or null. Drawn at half size. { x, y, w, h } from its corner. */
-function drawGlow(badge, hat) {
+/** badge: the letters at their size on screen; hat: hatFor() or null; snow: snowCap() or null. Drawn at half size. { x, y, w, h } from its corner. */
+function drawGlow(badge, hat, snow) {
     const { h } = badge, pad = Math.ceil(GLOW_PAD * h), w = Math.ceil((badge.w + 2 * pad) / 2), tall = Math.ceil((h + 2 * pad) / 2);
     const mask = new Canvas(w, tall), canvas = new Canvas(w, tall);
     const coverage = (image, x, y) => x >= 0 && y >= 0 && x < image.w && y < image.h ? image.d[(y * image.w + x) * 4 + 3] : 0;
@@ -24,7 +24,7 @@ function drawGlow(badge, hat) {
     const wide = blurMask(mask, h * 0.08), near = blurMask(mask, Math.max(0.5, h * 0.022));
     for (let y = 0; y < tall; y++) for (let x = 0; x < w; x++) {
         const at = y * w + x, bx = 2 * x - pad, by = 2 * y - pad;
-        const covered = Math.max(mask.d[at * 4 + 3], hat ? mean(hat.image, bx - hat.x, by - hat.y) : 0) / 255;
+        const covered = Math.max(mask.d[at * 4 + 3], hat ? mean(hat.image, bx - hat.x, by - hat.y) : 0, snow ? mean(snow.image, bx, by - snow.y) : 0) / 255;
         const strength = Math.min(1, (wide[at] * 0.8 + near[at] * 0.55) / 255) * (1 - covered);
         canvas.d.set(GLOW, at * 4);
         canvas.d[at * 4 + 3] = Math.round(255 * strength);

@@ -9,7 +9,7 @@ const { conditionOf } = require('../runtime/car');
 const { decodeTrack } = require('../../apps/hud_romania/media');
 const mediaView = { exports: {} };
 vm.runInNewContext(fs.readFileSync(require.resolve('../../apps/hud_romania/media-view'), 'utf8'), {
-    module: mediaView, Buffer,
+    module: mediaView, Buffer, Date, setTimeout, clearTimeout,
     require: name => name.startsWith('./kit/') ? require('../runtime/' + name.slice(6)) :
         require('../../apps/hud_romania/' + name.slice(2)),
 });
@@ -66,6 +66,25 @@ async function verify() {
     }
     const cardCanvas = new Canvas(250, 68).clear();
     drawTrack(cardCanvas, song, image, true);
+    // the cover's colour: its liveliest hue; a grey cover gives the labels' grey
+    const { coverLook, GREY } = require('../../apps/hud_romania/cover-color');
+    const pixels = Buffer.alloc(200 * 200 * 4, 255);
+    for (let i = 0; i < 200 * 200; i++) pixels.set(i % 5 ? [90, 92, 91] : [20, 60, 140], i * 4);
+    const blue = coverLook({ data: pixels, width: 200, height: 200 });
+    assert.ok(blue.color === GREY || blue.color[2] > blue.color[0]);
+    for (let i = 0; i < 200 * 200; i++) pixels.set(i % 200 < 100 ? [90, 92, 91] : [20, 60, 140], i * 4);
+    const half = coverLook({ data: pixels, width: 200, height: 200 });
+    assert.ok(half.color[2] === 215 && half.color[0] < 60 && half.small.width === 96, String(half.color));
+    assert.strictEqual(coverLook({ data: Buffer.alloc(400, 128), width: 10, height: 10 }).color, GREY);
+    const tinted = new Canvas(200, 56).clear();
+    drawTrack(tinted, song, image, false, { color: [40, 90, 215], tint: [40, 90, 215], part: 0.5 });
+    const behind = tinted.d[(5 * 200 + 100) * 4 + 3];
+    assert.ok(behind > 0 && behind <= 20, 'only a breath of colour on the HUD: ' + behind);
+    // a long title waits, rolls once round, rests
+    const { rollAt } = mediaView.exports;
+    assert.deepStrictEqual([rollAt(1000, 360), rollAt(2000, 360), rollAt(7000, 360), rollAt(13000, 360)], [null, 0, 200, null]);
+    const rolled = [0, 120].map(scroll => { const c = new Canvas(200, 56).clear(); drawTrack(c, long, image, false, { scroll }); return Buffer.from(c.d); });
+    assert.ok(!rolled[0].equals(rolled[1]));
     const hasBackground = (bytes) => bytes.some((value, i) =>
         i % 4 === 0 && value === 20 && bytes[i + 1] === 22 && bytes[i + 2] === 23 && bytes[i + 3] === 236);
     assert.ok(hasBackground(cardCanvas.d) && cardCanvas.d[3] === 0, 'map card has a translucent centre and clear corners');
@@ -98,6 +117,7 @@ async function verify() {
     await new Promise((resolve) => setImmediate(resolve));
     assert.strictEqual(art.get(Object.assign({}, trackWithCover, { title: 'Altă melodie' }), true), null);
 
+    let clock = 1000;
     const clients = [], watches = new Map();
     class Renderer extends EventEmitter {
         constructor() {
@@ -132,7 +152,7 @@ async function verify() {
         settings: { get: (key) => values[key], onChange: (fn) => { changed = fn; } },
         log: { warn: (error) => { throw new Error(error); } },
         app: new EventEmitter(),
-    }, { Canvas, ScaledCanvas, conditionOf, makeClient: () => new Renderer() });
+    }, { Canvas, ScaledCanvas, conditionOf, makeClient: () => new Renderer(), now: () => clock });
     try {
         await new Promise((resolve) => setImmediate(resolve));
         const ready = watches.get('VehicleCondition').VehicleCondition;
@@ -150,8 +170,27 @@ async function verify() {
         changed();
         assert.deepStrictEqual({ ...cr.change }, { x: 180, y: 172, w: 200, h: 56 });
         assert.strictEqual(cr.frames.length, 1, 'changing position reuses the pixels');
+        // another song: the old one goes out first, then the new one comes in from the side
         player.currentItemMetadata({ title: 'Altă melodie', artist: 'Alt artist' });
-        assert.strictEqual(cr.frames.length, 2);
+        assert.strictEqual(cr.frames.length, 1);
+        clock += 130; changed();
+        assert.ok(cr.change.opacity > 0.3 && cr.change.opacity < 0.7 && cr.frames.length === 1);
+        clock += 200; changed();
+        const first = cr.frames.length;
+        assert.ok(first === 2 && cr.change.opacity === 0);
+        clock += 200; changed(); clock += 400; changed();
+        assert.ok(cr.change.opacity === 1 && cr.frames.length === 4 && !cr.frames[1].equals(cr.frames[3]), 'and settles in its place');
+        // the line: whole without times, then as far as the song has played, by our own clock between the car's reports
+        const white = frame => { let n = 0; for (let x = 0; x < 200; x++) if (frame[(54 * 200 + x) * 4 + 3] === 255) n++; return n; };
+        const whole = white(cr.frames[3]);
+        player.currentItemTime({ elapsed: 50000, total: 200000 });
+        const quarter = white(cr.frames[4]);
+        clock += 50000; changed();
+        const half = white(cr.frames[5]);
+        assert.ok(whole > 60 && Math.abs(quarter / whole - 0.25) < 0.04 && Math.abs(half / whole - 0.5) < 0.04, [whole, quarter, half].join());
+        player.currentItemTime({ currentItemTime: { elapsed: 4294967295, total: 4294967295 } });
+        assert.strictEqual(white(cr.frames[6]), whole, 'a song still loading has no time');
+        cr.change = null;
         values.hudSize = 150;
         changed();
         assert.strictEqual(cr.change.w, 300, 'even the largest HUD text stays compact');

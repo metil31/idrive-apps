@@ -12,6 +12,7 @@ const { displayPreview } = require('./kit/display-preview');
 const { menuLanguage } = require('./kit/menu-language');
 const { driveProfiles } = require('./kit/drive-profile');
 const { watchRetry } = require('./kit/watch-retry');
+const { drawArrival, roundMetres, NEAR, FRAME_MS } = require('./kit/arrival-flag');
 const { metres, bends, targetBend, Bender, drawBend } = require('./kit/bend-arrow');
 
 const SOCKET = '/run/waze-eta-reader/control.sock';
@@ -30,6 +31,8 @@ const PARTS = [
 // the HUD arrow that bends as the turn comes closer: its picture, and how it is redrawn
 const BEND = { w: 170, h: 128, arrow: 92, scale: 2, stepDegrees: 2, everyMs: 100, nextTurn: 60 };
 const STYLES = ['bend', 'icon'];
+// the last metres: a flag in the arrival's place, and "Arrived" when the route ends there
+const ARRIVAL = { scale: 2, demoMs: 15000, demoFrom: 700, arrivedNear: 150, lostMs: 15000, showMs: 4000 };
 const DEMO_RUN = { from: 450, ms: 14000, stay: 2500 };
 // what each driving mode keeps of its own (Sport: the settings themselves; Comfort: its own copy)
 const PROFILE = { keys: [].concat(...PARTS.map(part => [part.enabled].concat(part.keys, part.style || []))), enables: PARTS.map(part => part.enabled) };
@@ -122,6 +125,12 @@ function placement(settings, part, bending) {
         y: Math.max(area.y, Math.min(area.y + area.h - h, Math.round(cy - h / 2))), w, h };
 }
 
+/** An arrival within the last metres as { metres }, or null. */
+function nearing(eta) {
+    const left = metres(eta.distance);
+    return left !== null && left <= NEAR ? { metres: left } : null;
+}
+
 function etaLabel(eta) { return eta.arrival + '  ·  ' + eta.duration + '  ·  ' + eta.distance; }
 
 function drawFork(cv, x, y, left) {
@@ -210,6 +219,13 @@ function drawBendCard(value, bend, distance) {
     return Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength);
 }
 
+function drawFlagCard(part, flag, ms) {
+    const cv = new ScaledCanvas(part.w, part.h, ARRIVAL.scale).clear();
+    drawArrival(cv, flag.metres, flag.arrived, ms, part.w, part.h);
+    const pixels = cv.canvas.d;
+    return Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength);
+}
+
 /** The demo drives up to the turn, stays a moment and starts again. */
 function demoDistance(ms) {
     const at = ms % (DEMO_RUN.ms + DEMO_RUN.stay);
@@ -279,7 +295,7 @@ function background(ctx) {
     let data = { code: 'idle' }, pending = false, ready = false, stopped = false, leased = false;
     let client, connected = false;
     const bender = new Bender();
-    let bent = null, moving = null, demo = null, demoAt = 0;
+    let bent = null, moving = null, demo = null, demoAt = 0, lastNear = null, arrivedAt = null;
     const layers = new Map();
     const preview = displayPreview(signals, log, () => ready && !stopped, draw);
     const want = () => ready && PARTS.some(part => settings.get(part.enabled));
@@ -313,14 +329,32 @@ function background(ctx) {
         if (layer.key !== key && client.pixels(layer.ref, null, drawBendCard(shown, step * BEND.stepDegrees, distance))) layer.key = key;
         return !!sample || bend !== target;
     }
+    /** What the flag shows, or null: not close enough yet. The demo drives there and stops. */
+    function flagOf(value, sample, now) {
+        const word = settings.get('menuLanguage') === 'ro' ? 'Sosit' : 'Arrived';
+        if (value.arrived) return { arrived: word };
+        if (!sample) return nearing(value);
+        if (sample !== demo) { demo = sample; demoAt = now; }
+        const left = ARRIVAL.demoFrom * (1 - ((now - demoAt) % ARRIVAL.demoMs) / (ARRIVAL.demoMs - 3000));
+        return left > NEAR ? null : { metres: Math.max(0, left), arrived: left <= 0 ? word : '' };
+    }
     function draw() {
         const now = Date.now();
         const fresh = (value, ttl) => value && now >= value.at && now - value.at < ttl ? value : null;
         const eta = fresh(data.eta, 120000), turn = fresh(data.turn, 9500);
         const sample = preview.current();
+        const near = eta && nearing(eta);
+        if (near) { lastNear = { metres: near.metres, at: now }; arrivedAt = null; }
+        else if (eta) lastNear = null;
+        else if (lastNear) {
+            // the route ended close to its destination
+            if (!data.eta && lastNear.metres <= ARRIVAL.arrivedNear && now - lastNear.at < ARRIVAL.lostMs) arrivedAt = now;
+            lastNear = null;
+        }
+        const arrived = arrivedAt !== null && now - arrivedAt < ARRIVAL.showMs ? { arrived: true } : null;
         const values = new Map();
         if (!stopped && ready) for (const part of PARTS) {
-            const value = sample && sample.part === part ? sample.value : settings.get(part.enabled) && (part.turn ? turn : eta);
+            const value = sample && sample.part === part ? sample.value : settings.get(part.enabled) && (part.turn ? turn : eta || arrived);
             if (value) values.set(part, value);
         }
         if (!values.size) { close(); return; }
@@ -339,20 +373,28 @@ function background(ctx) {
             if (wanted && part.style && !bending) bent = null;
             const rect = wanted && placement(settings, part, bending);
             let layer = layers.get(part);
-            if (!rect || layer && layer.bending !== bending) { drop(part); layer = null; }
+            const flag = rect && !part.turn ? flagOf(values.get(part), sample && sample.part === part ? sample : null, now) : null;
+            const mode = bending ? 'bend' : flag ? 'flag' : 'card';
+            if (!rect || layer && layer.mode !== mode) { drop(part); layer = null; }
             if (!rect) continue;
             const shape = JSON.stringify(rect);
             if (!layer) {
-                const scale = bending ? BEND.scale : isClusterEta(part) ? GLASS_SCALE : TEXTURE_SCALE, box = boxOf(part, bending);
+                const scale = bending ? BEND.scale : flag ? ARRIVAL.scale : isClusterEta(part) ? GLASS_SCALE : TEXTURE_SCALE, box = boxOf(part, bending);
                 // on the HUD the top class, over a theme's own HUD; on the cluster the overlays, as before
                 const ref = client.image(Object.assign({ target, klass: target === 'hud' ? 'alert' : 'overlay', z: (target === 'hud' ? 900 : 0) + (part.turn ? 13 : 12),
-                    iw: box.w * scale, ih: box.h * scale, sampling: 'bilinear', fps: bending ? 10 : 2, contend: 0, yield: 1 }, rect));
+                    iw: box.w * scale, ih: box.h * scale, sampling: 'bilinear', fps: bending || flag ? 10 : 2, contend: 0, yield: 1 }, rect));
                 if (!ref) continue;
-                layers.set(part, layer = { ref, target, shape, bending });
+                layers.set(part, layer = { ref, target, shape, mode });
             } else if (shape !== layer.shape) { client.set(layer.ref, rect); layer.shape = shape; }
             const value = values.get(part);
             if (bending) {
                 if (drawBending(layer, value, sample && sample.part === part ? sample : null, now)) busy = true;
+                continue;
+            }
+            if (flag) {
+                busy = true;
+                const wave = Math.floor(now / FRAME_MS), name = [flag.arrived || roundMetres(flag.metres), wave].join(':');
+                if (layer.key !== name && client.pixels(layer.ref, null, drawFlagCard(part, flag, wave * FRAME_MS))) layer.key = name;
                 continue;
             }
             const key = (value.demo ? 'demo:' : '') + (part.turn ? [value.kind, value.exit, value.distance, JSON.stringify(value.lanes)].join(':') : etaLabel(value));
@@ -365,7 +407,7 @@ function background(ctx) {
                 }
             } else if (client.pixels(layer.ref, null, drawOverlay(part, value))) layer.key = key;
         }
-        move(busy);
+        move(busy || !!sample && !sample.part.turn);
     }
     async function refresh() {
         if (stopped || pending || !want() && !leased) return;

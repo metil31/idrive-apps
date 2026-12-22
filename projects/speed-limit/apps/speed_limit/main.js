@@ -35,6 +35,7 @@ const { Fixes } = require('./fixes');
 const { unmerc } = require('./limitpack');
 const { Junctions, DEMO, demoAllowed } = require('./junctions');
 const { NoOvertaking } = require('./no-overtaking');
+const { END_MS } = require('./pass-sign');
 const JUNCTION_DATA = require('./junctions-data');
 
 const APP_ID = 'speed_limit';
@@ -46,6 +47,7 @@ const STILL_MS = 2000;          // standing still (a light, a jam): every 2 s
 const BOOT_WAIT_MS = 5000;      // at start-up, the time the power state has to arrive before the app runs without it
 const VIEW_HOLD_MS = 8000;
 const JUNCTION_DEMO_MS = 90000;
+const PASS_DEMO_MS = 10000, PASS_DEMO_END_MS = 5500;
 // what each driving mode keeps of its own (Sport: the settings themselves; Comfort: its own copy)
 const PROFILE = { keys: ['show', 'hudSize', 'hudX', 'hudY', 'clusterSize', 'clusterX', 'clusterY', 'junctionHud', 'junctionCluster'],
     enables: ['show'], off: { show: 'off' } };
@@ -87,6 +89,8 @@ class Engine {
         this.junction = null;
         this.junctionDemo = null;
         this.pass = null;               // no-overtaking stretches, while active
+        this.passOn = false;            // in one now
+        this.passEndAt = null;          // when the last one ended
         this.listeners = [];
         this.settings.onChange((k) => {
             if (k === 'show' || k === '_profile') this._evaluate();
@@ -229,7 +233,10 @@ class Engine {
         const sample = this.junctionDemo;
         const numeric = sample && (sample.kind === 'limit' || sample.kind === 'camera' || sample.kind === 'pass');
         this.outputs.setJunction(numeric ? null : sample || this.junction, now);
-        this.outputs.update(numeric ? { limit: 50, camera: sample.kind === 'camera' ? '350 m' : '', noOvertaking: sample.kind === 'pass', demo: true } : this.view, now);
+        // the no-overtaking demo: a stretch, its end, and again
+        const ran = sample && sample.kind === 'pass' ? (now - sample.until + JUNCTION_DEMO_MS) % PASS_DEMO_MS : 0;
+        const over = ran >= PASS_DEMO_END_MS, passEndAt = now - ran + PASS_DEMO_END_MS;
+        this.outputs.update(numeric ? Object.assign({ limit: 50, camera: sample.kind === 'camera' ? '350 m' : '', noOvertaking: sample.kind === 'pass' && !over, demo: true }, over ? { passEndAt } : {}) : this.view, now);
     }
 
     /** The drive log: a line when the road, its limit or what is shown changes (a few a minute), for a report. */
@@ -337,7 +344,12 @@ class Engine {
         const next = this.ahead && this.settings.get('nextLimit') !== false && this.fix && this.fix.age <= 2500 ? this.ahead.update(this.fix, r) : null;
         if (next && this.view && this.view.limit === r.limit) this.view = Object.assign({}, this.view, { next: { limit: next.limit, text: metresText(next.metres) } });
         const noPass = !!this.pass && this.settings.get('noOvertaking') !== false && !!this.fix && this.fix.age <= 2500 && this.pass.update(this.pack, this.fix, r);
-        if (noPass && this.view) this.view = Object.assign({}, this.view, { noOvertaking: true });
+        // the stretch has ended on a road we are sure of (not: the position got lost)
+        if (this.passOn && !noPass && r && r.state === 'match' && this.fix && this.fix.age <= 2500) this.passEndAt = now;
+        this.passOn = noPass;
+        if (noPass) this.passEndAt = null;
+        if (this.view && noPass) this.view = Object.assign({}, this.view, { noOvertaking: true });
+        else if (this.view && this.passEndAt && now - this.passEndAt < END_MS) this.view = Object.assign({}, this.view, { passEndAt: this.passEndAt });
         // the camera's distance in the pill beside the sign (with "---" when no limit is known)
         if (this.camera) {
             const camera = camText(this.camera.dist);

@@ -68,8 +68,13 @@ assert.strictEqual(projected.view(10, cfg).eta, '');
 projected.setWaypoints([], 12);
 assert.strictEqual(projected.etaStatus(12), 'CarPlay sent an empty destination list');
 state.setIndicator({ controlIndicateDirection: 3 }, 30);
-assert.deepStrictEqual(state.view(30, cfg), { direction: 'left', bright: true, eta: '' });
-assert.strictEqual(state.view(430, cfg).bright, false);
+assert.deepStrictEqual(state.view(30, cfg), { direction: 'left', phase: 0, eta: '', arrival: null });
+assert.strictEqual(state.view(430, cfg).phase, 400);
+// a dynamic signal: it fills, stays, goes out; the picture changes only while it moves
+const { fill, pulse } = require('../runtime/indicators');
+assert.deepStrictEqual([fill(0).part, fill(120).part, fill(300).part, fill(300).light, fill(600).light], [0, 0.5, 1, 1, 0]);
+assert.ok(pulse(400) === 1 && pulse(0) === 0.35);
+assert.deepStrictEqual([30, 330, 630].map(at => state.nextUpdate(at, state.view(at, cfg))), [40, 100, 200]);
 assert.strictEqual(state.view(30 + INDICATOR_MS, cfg).direction, 'off');
 
 const clients = [], watches = new Map();
@@ -93,7 +98,7 @@ try {
     watches.get('VehicleCondition').VehicleCondition({ statusConditionVehicle: 'FAHREN' });
     const cr = clients[0];
     cr.emit('ready');
-    assert.strictEqual(cr.specs.length, 2);
+    assert.strictEqual(cr.specs.length, 2, 'the hazards have no streaks');
     const spec = cr.specs[0];
     assert.strictEqual(spec.target, 'hud');
     assert.strictEqual(spec.klass, 'alert', 'the HUD layers draw in the top class, over a theme on the HUD');
@@ -102,7 +107,8 @@ try {
     assert.strictEqual(spec.ih, spec.h * 2);
     assert.strictEqual(cr.frames[0].bytes.length, spec.iw * spec.ih * 4);
     for (const frame of cr.frames) {
-        assert.strictEqual(frame.bytes[(30 * spec.iw + 40) * 4 + 3], 255, 'arrow centre has a solid fill');
+        const at = (30 * spec.iw + 40) * 4;
+        assert.ok(frame.bytes[at] > 200 && frame.bytes[at + 1] < 80 && frame.bytes[at + 3] > 60, 'the hazards are red, both sides');
     }
     watches.get('CarPlayManager').projectedGuidanceActive({ projectedGuidanceActive: true });
     watches.get('CarPlayManager').projectedGuidanceMetadataAvailable(true);
@@ -115,7 +121,7 @@ try {
     assert.strictEqual(cr.frames.length, before, 'no writes until the renderer is ready again');
     cr.emit('ready');
     assert.strictEqual(cr.frames.length, before + 3);
-    assert.ok(cr.frames.filter((f) => f.ref < 3).slice(-2).every((f) => f.bytes.every((v) => v === 0)), 'both arrows blink off');
+    assert.ok(cr.frames.filter((f) => f.ref < 3).slice(-2).every((f) => f.bytes[(30 * spec.iw + 40) * 4 + 3] === 255), 'both arrows swell together');
     assert.strictEqual(cr.specs.length, 3, 'the client restores layers after reconnecting');
     settings.indicatorX = 40;
     settings.indicatorY = 166;
@@ -125,10 +131,32 @@ try {
     settings.position = 'high';
     cfg.changed();
     assert.deepStrictEqual(cr.changes[2], { ref: 3, x: 195, y: 122 });
+    // a turn: green, filled from the tail; in XtraBoost with streaks behind it
+    clock += 10;
+    watches.get('Light').StatusFunctionsIndicators({ controlIndicateDirection: 4 });
+    const ink = () => { const { bytes } = cr.frames.filter(f => f.ref === 2).slice(-1)[0]; let n = 0; for (let i = 0; i < bytes.length; i += 4) if (bytes[i + 1] === 255 && bytes[i + 3] === 255) n++; return n; };
+    clock += 120; cfg.changed();
+    const some = ink();
+    clock += 200; cfg.changed();
+    assert.ok(some > 50 && ink() > some * 1.5, 'the arrow fills: ' + [some, ink()]);
+    assert.strictEqual(cr.specs.length, 3);
+    cfg.driving = () => 'sport'; cfg.profile = () => 'sport';
+    cfg.changed();
+    const tail = cr.specs[3], arrow = cr.changes.filter(change => change.ref === 2).slice(-1)[0];
+    assert.ok(tail && tail.x + tail.w <= arrow.x + 6 && tail.x > 400, 'streaks run off its tail');
+    settings.turnStreaks = false; cfg.changed();
+    assert.ok(cr.dropped.includes(4));
+    settings.turnStreaks = true; delete cfg.driving;
+    // the last metres of a CarPlay route: a waving flag in place of the times
+    trip.formattedDistance.rawDistance = 320;
+    watches.get('ProjectedModeGuiding').waypoints(waypoints);
+    assert.strictEqual(service.view().arrival, 320);
+    trip.formattedDistance.rawDistance = 19320;
+    cr.dropped.length = 0;
     clock += INDICATOR_MS;
     watches.get('CarPlayManager').projectedGuidanceActive(false);
     assert.strictEqual(service.view().eta, '');
-    assert.deepStrictEqual(cr.dropped.slice().sort(), [1, 2, 3]);
+    assert.deepStrictEqual(cr.dropped.slice().sort(), [2, 3]);
     assert.strictEqual(cr.closed, true);
     watches.get('VehicleCondition').VehicleCondition({ statusConditionVehicle: 5 });
     watches.get('ProjectedModeGuiding').waypoints(waypoints);

@@ -1,6 +1,7 @@
 'use strict';
 
-const { HudState, field } = require('./hud-state');
+const { HudState, field, moment } = require('./hud-state');
+const { CYCLE_MS } = require('./kit/indicators');
 const { HudOutput } = require('./hud-view');
 
 const CONDITION = 'de.bmw.infrastructure.VehicleCondition';
@@ -9,26 +10,37 @@ const GUIDANCE = 'de.bmw.infotainment.navigation.projectedmodeguiding.ProjectedM
 const PROVIDER = 'de.bmw.infotainment.navigation.guiding.Guidance';
 const CARPLAY = 'de.bmw.infotainment.a4a.carplay.CarPlayManager';
 
+// the demo: a turn to each side, the hazards, then a turn as in XtraBoost
+const DEMO = [['left', false], ['right', false], ['both', false], ['right', true]], DEMO_MS = 4 * CYCLE_MS;
+
 function startService(ctx, deps) {
     const { signals, settings, log, app } = ctx;
     const now = deps.now || Date.now;
     const state = new HudState();
     const out = new HudOutput(deps.makeClient, deps.ScaledCanvas);
-    let stopped = false, timer;
+    let stopped = false, timer, demoAt = null;
     const subscriptions = [];
     const retryTimers = new Set();
     const view = () => state.view(now(), settings);
     const tick = () => {
         if (stopped) return;
-        const at = now(), live = state.view(at, settings), delay = state.nextUpdate(at, live);
+        const at = now(), live = state.view(at, settings);
         const sample = deps.preview && deps.preview();
+        let delay = state.nextUpdate(at, live);
+        live.boost = settings.get('turnStreaks') !== false && !!settings.driving && settings.driving() !== null && settings.profile() === 'sport';
+        if (sample !== 'indicators') demoAt = null;
+        else {
+            if (demoAt === null) demoAt = at;
+            const [direction, boost] = DEMO[Math.floor((at - demoAt) / DEMO_MS) % DEMO.length];
+            Object.assign(live, { direction, boost, phase: (at - demoAt) % CYCLE_MS });
+            delay = moment(live);
+        }
         clearTimeout(timer);
         if (Number.isFinite(delay)) {
             timer = setTimeout(tick, Math.max(1, delay));
             if (timer.unref) timer.unref();
         }
-        if (sample === 'indicators') { live.direction = 'both'; live.bright = true; }
-        if (sample === 'eta') live.eta = 'Demo · 16:28 · 12 min · 6 km';
+        if (sample === 'eta') Object.assign(live, { eta: 'Demo · 16:28 · 12 min · 6 km', arrival: null });
         out.update(live, settings);
     };
     const watch = (iface, instance, handlers, attempt = 0) => {

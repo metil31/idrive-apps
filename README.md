@@ -14,10 +14,10 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 
 | App | Current version | Function |
 | --- | --- | --- |
-| **Metil's HUD Apps** | 0.3.0 | Turn signals, native CarPlay ETA, now-playing information, and the NAV and MAP keys opening CarPlay |
-| **Waze ETA iOS** | 0.4.0 | Waze ETA, turns with an arrow that bends as you get closer, roundabout exit number, lane guidance and forks |
-| **Speed Limit Romania** | 1.6.0 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
-| **Cluster Logo** | 0.3.1 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, a light sweep, a glow and streaks in XtraBoost, and optional Christmas hat, snow and lights |
+| **Metil's HUD Apps** | 0.4.0 | Turn signals, native CarPlay ETA, now-playing information, and the NAV and MAP keys opening CarPlay |
+| **Waze ETA iOS** | 0.5.0 | Waze ETA, turns with an arrow that bends as you get closer, roundabout exit number, lane guidance and forks |
+| **Speed Limit Romania** | 1.7.0 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
+| **Cluster Logo** | 0.4.0 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, a light sweep, a glow and streaks in XtraBoost, and optional Christmas hat, snow and lights |
 | **Drive Temps** | 0.2.0 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
 | **Nav Data Test** | 0.2.0 | Temporary: shows whether the phone's navigation app sends turns to the car. Reads only |
@@ -41,6 +41,8 @@ Enable arrival and maneuvers independently for the windshield HUD and the full i
 
 On the HUD, left and right turns and forks are an arrow lying on the road: straight from 400 m, bent halfway at 100 m and at its full angle from 30 m. **Arrow** switches back to the plain icon. Roundabouts and lane guidance keep their icons. The demos drive up to the turn.
 
+Within the last 500 m a waving chequered flag with the distance takes the arrival's place, on the HUD and the cluster, and shows Arrived when the route ends there.
+
 Cluster ETA and maneuver cards use the dark, square label of the other apps with a soft drop shadow. Their backgrounds fit the guidance and let a little of the map colour show through. ETA renders to a 1080 × 192 texture at 4× scale and sends only the changed region when the label updates. The HUD and maneuver overlays use 3× textures. The reader schedules one capture at a time, only while an app requests data and the CarPlay capture gate permits it. Capture failures back off from 8 to 24 seconds. ETA-only mode skips maneuver OCR.
 
 - For a fork, the recommended branch is white and the other branch is muted. A roundabout shows the exit number inside a small circle next to the distance.
@@ -63,7 +65,7 @@ Reading Waze requires the app visible on the main iDrive screen in Apple CarPlay
 
 See [data provenance and verification](projects/speed-limit/VERIFICARE.md) for the offline pack and the difference between source disagreement and a verified permanent correction. Follow the actual road signs.
 
-**Show no overtaking** adds that sign under the speed limit on the HUD and beside it on the cluster. It comes from signs that Mapillary's images showed in 2022 or later and from roads tagged so in OpenStreetMap. It stays up to the end sign, the next junction with a larger road, a roundabout, or 1.5 km after the last sign seen. Roads without recent images show nothing. **Give way and STOP** come from OpenStreetMap and Mapillary; the entries of mapped roundabouts where neither has a sign get a give way sign by rule. Each display has its own switch for them. Check both with `node projects/speed-limit/kit/tools/test_speed_limit_signs.js`.
+**Show no overtaking** adds that sign under the speed limit on the HUD and beside it on the cluster. It comes from signs that Mapillary's images showed in 2022 or later and from roads tagged so in OpenStreetMap. It stays up to the end sign, the next junction with a larger road, a roundabout, or 1.5 km after the last sign seen. Where the stretch ends the sign turns grey, is struck through and goes. Roads without recent images show nothing. **Give way and STOP** come from OpenStreetMap and Mapillary; the entries of mapped roundabouts where neither has a sign get a give way sign by rule. Each display has its own switch for them. Check both with `node projects/speed-limit/kit/tools/test_speed_limit_signs.js`.
 
 **Show the next limit ahead** adds a smaller sign above the current one with the distance, from 300 m. It follows the road in the offline map and appears only when the map has the next limit tagged and the way ahead is clear, so it stays hidden before forks and roundabouts. It is also hidden while Waze shows a different current limit from the map. Check it with `node projects/speed-limit/kit/tools/test_speed_limit_next.js`.
 
@@ -71,9 +73,11 @@ See [data provenance and verification](projects/speed-limit/VERIFICARE.md) for t
 
 The native iDrive menu has separate pages for **Media**, **Turn signals**, **Native CarPlay ETA**, and **NAV and MAP keys**. The native ETA uses route estimates sent directly to iDrive by compatible navigation apps. Waze ETA iOS reads the visible Waze interface separately.
 
-Media shows the current song and artist on the HUD, the full instrument cluster, or both, with independent position and size. Album art is optional and depends on the source. On the cluster, the rounded background fits the title, artist and cover. On the HUD, Media remains transparent behind its text. Enable **Show song and artist** in the Media page. If the old standalone Media HUD app is still installed, turn off its display before enabling the merged one. [Credits and licenses](projects/sound-drive/apps/hud_romania/NOTICE)
+Media shows the current song and artist on the HUD, the full instrument cluster, or both, with independent position and size. Album art is optional and depends on the source. On the cluster, the rounded background fits the title, artist and cover. On the HUD, Media has only a faint breath of the cover's colour behind its text. A thin line under the song takes the cover's colour and shows how much of it has played, when CarPlay sends the times. Titles too long for the card roll through once, rest and go again; a new song comes in as the old one leaves. **Line and background in the cover's colour** switches both off. Enable **Show song and artist** in the Media page. If the old standalone Media HUD app is still installed, turn off its display before enabling the merged one. [Credits and licenses](projects/sound-drive/apps/hud_romania/NOTICE)
 
 A short press of NAV or MAP on the controller opens CarPlay, on the app last used there, with or without a route. The BMW map may show for a moment first. Hold the key for the BMW map; a further option opens it when the key is pressed in CarPlay. Do not run it together with iDrive Buttons or Auto Drive Mode by shakhid, which do the same.
+
+The turn signals fill from the tail to the tip. The hazards are red and swell on both sides together. In XtraBoost a turn signal trails streaks in the M colours, with a switch of its own.
 
 Turn signals and native ETA schedule updates for the next visible change. Media reads playback status from the BMW CarPlay media service and only runs the short artwork retry timer while an album cover is pending.
 
@@ -83,7 +87,7 @@ Select an emblem from **BMW M**, **M Performance**, **Electric M**, or **Custom*
 
 Choose **Preview logo** while stationary in READY to position the selected badge. Use the four direction buttons for 10 px steps, the size slider for heights from 14 to 56 px, or **Default position** to move it back to the top center. The preview ends when the vehicle moves, you leave the menu, or after 90 seconds. Enable **Show on cluster** to display the saved badge in READY. The live overlay starts switched off. [Badge references and credits](projects/sound-drive/apps/cluster_logo/NOTICE)
 
-**Letters** picks one of three silver tones or Shadowline, dark letters with the stripes in colour. In XtraBoost any badge, with or without the Christmas decor, gets a red glow that breathes slowly and speed streaks on its left side, on entry or all the time; **Letters in XtraBoost** can also turn it Shadowline. A band of light runs once over it when it appears and on going into XtraBoost. The Christmas hat, the snow and the lights each have a switch and stay as you leave them; the lights come mixed, in the M colours, warm white or cold white.
+**Letters** picks one of three silver tones or Shadowline, dark letters with the stripes in colour. In XtraBoost any badge, with or without the Christmas decor, gets a red glow that breathes slowly and speed streaks on its left side, on entry or all the time; **Letters in XtraBoost** can also turn it Shadowline. A band of light runs once over it when it appears and on going into XtraBoost. About every four minutes a light climbs through the coloured stripes. The Christmas hat, the snow and the lights each have a switch and stay as you leave them. The hat's tail swings now and then, the snow also lies on the letters, and the lights blink amber on the side the car indicates; the lights come mixed, in the M colours, warm white or cold white.
 
 ## Drive Temps
 

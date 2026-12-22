@@ -2,7 +2,7 @@
   "id": "hud_romania",
   "title": "Metil's HUD Apps",
   "description": "Turn signals and CarPlay arrival on HUD, media on HUD and the instrument cluster, and the NAV and MAP keys opening CarPlay.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -32,7 +32,7 @@
       "_optional": "The controller's NAV and MAP keys (read only)",
       "statusPushButtonsState": "rs"
     },
-    "de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer": {"_instances": "CarPlayMedia", "_optional": "CarPlay song title and artist", "currentItemMetadata": "rs", "playerState": "rs"},
+    "de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer": {"_instances": "CarPlayMedia", "_optional": "CarPlay song title and artist", "currentItemMetadata": "rs", "currentItemTime": "rs", "playerState": "rs"},
     "de.bmw.infotainment.vehicle.Vehicle2": {"statusCarSpeed2": "rs"}
   },
   "screens": [
@@ -64,6 +64,7 @@
         ["checkbox", "MR_ENABLED", "Show song and artist"],
         ["dropdown", "MR_SHOW", "Show on", ["HUD", "Cluster", "HUD and cluster"]],
         ["checkbox", "MR_ART", "Album cover"],
+        ["checkbox", "MR_COLOR", "Line and background in the cover's colour"],
         ["text", "MR_STATUS", "Status"],
         ["text", "MR_TRACK", "Now playing"],
         ["header", "MR_HUD_HEAD", "Media on HUD"],
@@ -94,6 +95,7 @@
         ["text", "HR_IND_DEMO_STATUS", "Demo requires READY and standstill"],
         ["button", "HR_IND_DEMO_STOP", "Stop demo"],
         ["checkbox", "HR_IND", "Show turn signals and hazards"],
+        ["checkbox", "HR_STREAKS", "M streaks in XtraBoost"],
         ["text", "HR_IND_STATUS", "Indicators inactive"],
         ["button", "HR_IND_DEMO", "Demo turn signals"],
         ["text", "HR_POSITION", "Position"],
@@ -201,6 +203,8 @@
     {"key": "keyNav", "label": "NAV opens CarPlay", "type": "bool", "default": true, "hidden": true},
     {"key": "keyMap", "label": "MAP opens CarPlay", "type": "bool", "default": true, "hidden": true},
     {"key": "keySecond", "label": "Pressed in CarPlay, open the BMW map", "type": "bool", "default": false, "hidden": true},
+    {"key": "mediaColor", "label": "Cover colour", "type": "bool", "default": true, "hidden": true},
+    {"key": "turnStreaks", "label": "Streaks in XtraBoost", "type": "bool", "default": true, "hidden": true},
     {"key":"driveProfileEdit","label":"driveProfileEdit","type":"string","default":"","hidden":true}
   ],
   "config": {
@@ -233,6 +237,7 @@
       "MR_HUD_DEMO": ["Demo media pe HUD"],
       "MR_CL_DEMO": ["Demo media in bord"],
       "HR_IND": ["Afiseaza semnalizarile si avariile"],
+      "HR_STREAKS": ["Dara M in XtraBoost"],
       "HR_IND_STATUS": ["Semnalizari inactive"],
       "HR_POSITION": ["Pozitie"],
       "HR_LEFT": ["Muta la stanga"],
@@ -251,6 +256,7 @@
       "MR_ENABLED": ["Afiseaza melodia si artistul"],
       "MR_SHOW": ["Afiseaza pe", ["HUD", "Bord", "HUD si bord"]],
       "MR_ART": ["Coperta albumului"],
+      "MR_COLOR": ["Linie si fundal in culoarea copertii"],
       "MR_STATUS": ["Stare"],
       "MR_TRACK": ["In redare"],
       "MR_HUD_HEAD": ["Media pe HUD"],

@@ -3,10 +3,12 @@
 /**
  * shine.js - a band of light running once over the badge's letters and stripes.
  *   shineFrame(overlay, badge, hat, pad, part)   the badge's rectangle of the overlay with the band at part (0 to 1)
+ * With stripes, the light climbs through the coloured stripes alone.
  */
-const SHINE_MS = 1000;
+const SHINE_MS = 1000, STRIPES_MS = 1700;
+const COLORED = 22;             // red and blue this far apart: a stripe, not a letter
 
-function shineFrame(overlay, badge, hat, pad, part, strength = 0.8) {
+function shineFrame(overlay, badge, hat, pad, part, strength = 0.8, stripes = false) {
     const { w, h } = badge, out = Buffer.alloc(w * h * 4);
     const centre = (part * 1.7 - 0.35) * w, spread = h * 0.42;
     for (let y = 0; y < h; y++) {
@@ -15,17 +17,19 @@ function shineFrame(overlay, badge, hat, pad, part, strength = 0.8) {
         for (let x = 0; x < w; x++) {
             const alpha = badge.d[(y * w + x) * 4 + 3];
             if (!alpha) continue;
-            const distance = (x + y * 0.58 - centre) / spread;
+            const at = (y * w + x) * 4;
+            if (stripes && Math.abs(badge.d[at] - badge.d[at + 2]) < COLORED) continue;
+            const distance = stripes ? (y - (1.45 - 1.9 * part) * h) / (0.2 * h) : (x + y * 0.58 - centre) / spread;
             if (distance > 2.2 || distance < -2.2) continue;
             if (hat) {
                 const hx = x - hat.x, hy = y - hat.y;
                 if (hx >= 0 && hy >= 0 && hx < hat.image.w && hy < hat.image.h && hat.image.d[(hy * hat.image.w + hx) * 4 + 3] > 20) continue;
             }
-            const light = Math.exp(-distance * distance) * strength * alpha / 255, at = (y * w + x) * 4;
+            const light = Math.exp(-distance * distance) * strength * alpha / 255;
             for (let channel = 0; channel < 3; channel++) out[at + channel] += (255 - out[at + channel]) * light;
         }
     }
     return out;
 }
 
-module.exports = { shineFrame, SHINE_MS };
+module.exports = { shineFrame, SHINE_MS, STRIPES_MS };

@@ -2,7 +2,7 @@
   "id": "speed_limit",
   "title": "Speed Limit Romania",
   "description": "Offline speed limits, priority and no-overtaking signs from OpenStreetMap and Mapillary.",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "requires": {"waze-eta-reader": "0.3.4"},
   "language": "en",
   "vendor": "custom",

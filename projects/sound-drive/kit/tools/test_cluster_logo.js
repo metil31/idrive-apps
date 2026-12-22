@@ -132,6 +132,30 @@ for (let ms = 0; ms < 8000; ms += 400) {
 assert.strictEqual(moved, 19);
 assert.ok(Buffer.from(scene.frame(0).d.buffer).equals(Buffer.from(scene.frame(8000).d.buffer)), 'the loop closes');
 
+// snow lies on the upward edges, inside the letters too, and leaves the hat's place free
+const { snowCap } = require(path.join(appDir, 'snow-cap'));
+const m40e = badge.plan('M40e'), capWidth = Math.round(m40e.width * 56 / m40e.height), unit = 56 / m40e.height;
+const place = { left: (m40e.hatX - 48) * unit, right: (m40e.hatX + 50) * unit };
+const cap = snowCap(badge.draw(m40e, 'medium'), capWidth, 56, place);
+const lying = (x0, x1, y0, y1) => {
+    let count = 0;
+    for (let y = y0; y < y1; y++) for (let x = Math.floor(x0); x < x1; x++) if (cap.image.d[((y - cap.y) * cap.image.w + x) * 4 + 3] > 128) count++;
+    return count;
+};
+assert.ok(cap.y < 0 && cap.image.w === capWidth);
+assert.ok(lying(0, capWidth, -9, 6) > 200 && lying(0, capWidth, 12, 50) > 40);
+assert.strictEqual(lying(place.left + 2, place.right - 2, -9, 6), 0);
+assert.strictEqual(lying(0, capWidth, 54, 56), 0, 'nothing hangs under the letters');
+// the lights follow the turn signal: that side amber, the other nearly out
+const amber = (frame, x0, x1) => {
+    let count = 0;
+    for (let y = 46; y < 56; y++) for (let x = x0; x < x1; x++) { const at = ((y - scene.box.y) * frame.w + x - scene.box.x) * 4; if (frame.d[at + 3] > 200 && frame.d[at] > 235 && frame.d[at + 1] > 130 && frame.d[at + 1] < 190 && frame.d[at + 2] < 90) count++; }
+    return count;
+};
+const turning = scene.frame(0, { direction: 'left', phase: 200 });
+assert.ok(amber(turning, 0, 95) >= 4 && amber(turning, 110, 200) === 0);
+assert.strictEqual(amber(scene.frame(0, { direction: 'left', phase: 700 }), 0, 95), 0, 'and out in between');
+
 async function main() {
     const app = new EventEmitter();
     const values = new Map(spec.settings.map(entry => [entry.key, entry.default]));
@@ -295,6 +319,28 @@ async function main() {
     const flakes = last.snow;
     await new Promise(resolve => setTimeout(resolve, 300));
     assert.strictEqual(last.snow, flakes, 'nothing runs once they are off');
+    // once in a while the hat's tail swings and a light climbs the stripes; both leave the badge as it was
+    const real = Date.now;
+    let skew = 0;
+    Date.now = () => real() + skew;
+    actions.CL_SHINE(); actions.CL_HAT();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    last.shine.length = 0;
+    skew += 31000;
+    await new Promise(resolve => setTimeout(resolve, 4200));
+    const swings = last.shine.slice();
+    assert.ok(swings.length > 8 && swings.every(([area]) => area.h < 100 && area.w < 100), 'only the hat is drawn again: ' + swings.length);
+    assert.ok(swings.some(([, bytes]) => !bytes.equals(swings[swings.length - 1][1])));
+    last.shine.length = 0;
+    skew += 240000;
+    await new Promise(resolve => setTimeout(resolve, 3400));
+    const climbing = last.shine.filter(([area]) => area.w > 150);
+    assert.ok(climbing.length > 15, 'the stripes light up: ' + climbing.length);
+    const rows = climbing[Math.floor(climbing.length / 2)][1], after = climbing[climbing.length - 1][1], wide = climbing[0][0].w;
+    let far = 0;
+    for (let at = 0; at < rows.length; at += 4) if (rows[at] !== after[at] && at / 4 % wide > wide * 0.5) far++;
+    assert.strictEqual(far, 0, 'the letters stay as they are');
+    Date.now = real;
     app.emit('shutdown');
     console.log('Cluster Logo catalog, textures, renderer lifecycle and controls passed (' + models.length + ' badges).');
 }

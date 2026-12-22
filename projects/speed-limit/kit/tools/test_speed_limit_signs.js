@@ -90,6 +90,25 @@ out.junction = out.fade = null;
 out.update({ limit: 50 }, 7);
 assert.strictEqual(pass.visible, 0);
 
+// where the stretch ends: struck through in grey, then gone; plain again the next time
+calls.length = 0;
+out.update({ limit: 50, noOvertaking: true }, 10);
+const passRef = out.layers.hudPass.ref, passCalls = () => calls.filter((r) => r === passRef).length;
+out.update({ limit: 50, passEndAt: 1000 }, 1000);
+assert.strictEqual(pass.visible, 1, 'it stays to be struck through');
+const drawn = passCalls();
+out._apply(1400); out._apply(1500); out._apply(1900); out._apply(2500);
+assert.strictEqual(passCalls(), drawn + 3, 'drawn while it changes, then left alone');
+out._apply(3700);
+assert.strictEqual(pass.visible, 0);
+out.update({ limit: 50, noOvertaking: true }, 4000);
+assert.ok(pass.visible === 1 && out.layers.hudPass.key === 'plain');
+out.update({ limit: 50 }, 4100);
+assert.strictEqual(pass.visible, 0, 'without a sure end it just goes');
+clearTimeout(out.endTimer);
+const reds = (px) => { let count = 0; for (let i = 0; i < px.length; i += 4) if (px[i] > 150 && px[i + 1] < 60 && px[i + 3] > 200) count++; return count; };
+assert.ok(reds(passFrame(74).px) > 1000 && reds(passFrame(74, 700).px) === 0);
+
 // coming and going: in from nothing, out before it is hidden, at once when it only changes size
 async function fades() {
     const seen = {}, log = [];

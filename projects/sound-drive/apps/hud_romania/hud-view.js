@@ -1,18 +1,50 @@
 'use strict';
 
 const { labelText } = require('./kit/oem-label');
+const { fill, pulse } = require('./kit/indicators');
+const { drawArrival, roundMetres, FRAME_MS } = require('./kit/arrival-flag');
 
 const TEXTURE_SCALE = 2;
 const WIDTH = 410, HEIGHT = 64;
 const Y = { high: 122, middle: 186, low: 252 };
 const ARROW_W = 40, ARROW_H = 30;
+const ARROW = [[-14, -5], [0, -5], [0, -11], [14, 0], [0, 11], [0, 5], [-14, 5]];
+const GREEN = [67, 255, 107], RED = [238, 48, 56], DIM_ALPHA = 0.57;
+const TAIL_W = 60, TAIL_H = 16, TAIL_COLORS = [[90, 170, 240], [68, 102, 200], [238, 67, 82]];
 // the HUD's top class: a theme that takes the HUD (its own HUD in Sport) draws in the classes below, so ours stay over it
 const HUD_CLASS = 'alert', HUD_Z = 900;
 
-function drawArrow(cv, direction, color) {
+/** The arrow's outline from its tail up to x. */
+function upTo(x) {
+    const out = [];
+    ARROW.forEach((a, index) => {
+        const b = ARROW[(index + 1) % ARROW.length], inside = a[0] <= x;
+        if (inside) out.push(a);
+        if (inside !== b[0] <= x) out.push([x, a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])]);
+    });
+    return out;
+}
+
+/** The arrow filled from its tail, over a faint one that stays while the signal is on. */
+function drawArrow(cv, direction, color, part, light) {
     const mirror = direction === 'left' ? -1 : 1;
-    const outline = [[-14, -5], [0, -5], [0, -11], [14, 0], [0, 11], [0, 5], [-14, 5]];
-    cv.fill(outline.map(([x, y]) => [ARROW_W / 2 + x * mirror, ARROW_H / 2 + y]), color);
+    const draw = (outline, alpha) => cv.fill(outline.map(([x, y]) => [ARROW_W / 2 + x * mirror, ARROW_H / 2 + y]), color.concat(Math.round(255 * alpha)));
+    draw(ARROW, 0.17 * Math.min(1, light + 0.6));
+    const shape = part >= 1 ? ARROW : upTo(-14 + 28 * part);
+    if (light > 0 && shape.length > 2 && part > 0) draw(shape, light);
+}
+
+/** XtraBoost: streaks in the M colours running off the arrow's tail. */
+function drawTail(cv, direction, phase, strength) {
+    const steps = 10;
+    for (let line = 0; line < 6; line++) {
+        const run = (line * 0.37 + phase / 520) % 1, length = 40 - 3 * (line % 3), y = 1.5 + line * 2.3;
+        for (let step = 0; step < steps; step++) {
+            const from = run * 14 + length * step / steps, x = direction === 'left' ? from : TAIL_W - from - length / steps;
+            const alpha = Math.round(255 * strength * (1 - step / steps) * (1 - 0.7 * run));
+            if (alpha > 0) cv.fillRect(x, y, length / steps, 1.6, TAIL_COLORS[Math.floor(line / 2)].concat(alpha));
+        }
+    }
 }
 
 function boundedSetting(settings, key, fallback, min, max) {
@@ -64,20 +96,30 @@ class HudOutput {
         if (!this.ready) return;
         const dim = settings.get('brightness') === 'dim';
         if (view.eta) {
-            this.render('eta', 195, Y[settings.get('position')] || Y.low, WIDTH, HEIGHT, view.eta + '|' + dim, (cv) => {
-                labelText(cv, view.eta, WIDTH / 2, 40, 18, dim ? { number: [245, 245, 245, 165], unit: [163, 173, 178, 165] } : {});
+            const near = view.arrival !== null && view.arrival !== undefined, now = Date.now();
+            const key = near ? 'flag|' + roundMetres(view.arrival) + '|' + Math.floor(now / FRAME_MS) : view.eta + '|' + dim;
+            this.render('eta', 195, Y[settings.get('position')] || Y.low, WIDTH, HEIGHT, key, (cv) => {
+                if (near) drawArrival(cv, view.arrival, '', now, WIDTH, HEIGHT, false);
+                else labelText(cv, view.eta, WIDTH / 2, 40, 18, dim ? { number: [245, 245, 245, 165], unit: [163, 173, 178, 165] } : {});
             });
         } else this.drop('eta');
 
         const centre = 400 + boundedSetting(settings, 'indicatorX', 0, -100, 100);
         const y = boundedSetting(settings, 'indicatorY', 286, 126, 366) - ARROW_H / 2;
         const halfGap = boundedSetting(settings, 'indicatorGap', 362, 122, 482) / 2;
-        const green = dim ? [67, 255, 107, 145] : '#43ff6b';
+        const hazards = view.direction === 'both', color = hazards ? RED : GREEN;
+        const { part, light } = hazards ? { part: 1, light: pulse(view.phase) } : fill(view.phase);
+        const level = Math.round(light * (dim ? DIM_ALPHA : 1) * 20) / 20, filled = Math.round(part * 14) / 14;
         for (const direction of ['left', 'right']) {
-            if (view.direction !== direction && view.direction !== 'both') { this.drop(direction); continue; }
+            if (view.direction !== direction && view.direction !== 'both') { this.drop(direction); this.drop(direction + 'Tail'); continue; }
             const x = Math.round(centre + (direction === 'left' ? -halfGap : halfGap) - ARROW_W / 2);
-            this.render(direction, x, y, ARROW_W, ARROW_H, view.bright ? 'on|' + dim : 'off', (cv) => {
-                if (view.bright) drawArrow(cv, direction, green);
+            this.render(direction, x, y, ARROW_W, ARROW_H, [hazards, filled, level].join('|'), (cv) => {
+                drawArrow(cv, direction, color, filled, level);
+            });
+            if (hazards || !view.boost) { this.drop(direction + 'Tail'); continue; }
+            const tail = level * filled, tailX = direction === 'left' ? x + ARROW_W - 4 : x - TAIL_W + 4;
+            this.render(direction + 'Tail', tailX, y + (ARROW_H - TAIL_H) / 2, TAIL_W, TAIL_H, tail ? 'run|' + Math.round(view.phase / 40) : 'off', (cv) => {
+                if (tail) drawTail(cv, direction, view.phase, tail);
             });
         }
     }
@@ -86,7 +128,7 @@ class HudOutput {
         let layer = this.layers[name];
         if (!layer) {
             const ref = this.client.image({ target: 'hud', klass: HUD_CLASS, z: HUD_Z + (name === 'eta' ? 12 : 13),
-                x, y, w, h, iw: w * TEXTURE_SCALE, ih: h * TEXTURE_SCALE, sampling: 'bilinear', fps: 4, yield: 1 });
+                x, y, w, h, iw: w * TEXTURE_SCALE, ih: h * TEXTURE_SCALE, sampling: 'bilinear', fps: 25, yield: 1 });
             if (!ref) return;
             layer = this.layers[name] = { ref, x, y, key: null };
         } else if (x !== layer.x || y !== layer.y) {

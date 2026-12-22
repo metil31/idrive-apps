@@ -9,7 +9,8 @@
  * Cluster: draws on the full iDrive 7 panel, independently of any map or navigation app.
  * A view with camera: '350 m' (a speed camera ahead) adds the camera pill to the sign's right (sign.js).
  * A view with next: { limit, text: '300 m' } adds the next limit above the sign, partly behind it (next-sign.js).
- * A view with noOvertaking adds that sign under the speed limit on the HUD, beside it on the cluster (pass-sign.js).
+ * A view with noOvertaking adds that sign under the speed limit on the HUD, beside it on the cluster (pass-sign.js);
+ * with passEndAt, when the stretch ended, the sign is struck through and then goes.
  * HUD (800 x 480): beside BMW's own speed (transparent pixels are see-through); it gives way to BMW's pop-ups on the
  * HUD (yield 1), unless setting "hudKeep" keeps it over them (yield 0).
  * Each place has its size and offset settings: hudSize/X/Y, clusterSize/X/Y (the panel). A view
@@ -21,14 +22,14 @@ const { ClusterRender } = require('./crclient');
 const { drawSign, signWidth, TEXTURE_SCALE } = require('./sign');
 const { junctionFrame } = require('./junction-sign');
 const { nextFrame, geometry } = require('./next-sign');
-const { passFrame, passSize } = require('./pass-sign');
+const { passFrame, passSize, END_MS, TURN_MS } = require('./pass-sign');
 
 const TARGETS = {
     hud: { w: 800, h: 480, cx: 175, cy: 290, size: 'hudSize', x: 'hudX', y: 'hudY', def: 88 },
     // Keep the previous default close to its position in the central map.
     panel: { w: 1920, h: 720, cx: 816, cy: 525, size: 'clusterSize', x: 'clusterX', y: 'clusterY', def: 110, pillLeft: true },
 };
-const FADE_MS = 400;
+const FADE_MS = 400, END_STEP_MS = 50;
 const SHOW_MS = 240;            // a sign coming or going
 
 class Outputs {
@@ -49,6 +50,7 @@ class Outputs {
         this.junction = null;
         this.fade = null;
         this.fadeTimer = null;
+        this.endTimer = null;
         this.refused = '';
     }
 
@@ -76,6 +78,8 @@ class Outputs {
     }
 
     stop() {
+        clearTimeout(this.endTimer);
+        this.endTimer = null;
         clearTimeout(this.fadeTimer);
         clearInterval(this.showTimer);
         this.showTimer = null;
@@ -160,7 +164,10 @@ class Outputs {
             const w = show ? this._where(t, cam) : null;
             const place = w && { x: w.x, y: w.y, w: w.W, h: w.size };
             this._applyNext(t, show && alpha === 1 && !cam && !view.demo ? view.next : null, w, yld);
-            this._applyPass(t, show && alpha === 1 && !!view.noOvertaking, w, yld, show && !cam && !!view.next);
+            const ended = view && view.passEndAt !== undefined && !view.noOvertaking ? now - view.passEndAt : null;
+            const ending = ended !== null && ended >= 0 && ended < END_MS && !!this.layers[t + 'Pass'];
+            if (ending) this._animateEnd();
+            this._applyPass(t, show && alpha === 1 && (!!view.noOvertaking || ending), ending ? Math.min(ended, TURN_MS) : undefined, w, yld, show && !cam && !!view.next);
             if (!place) {
                 if (L) this._reveal(L, false);
                 return;
@@ -233,7 +240,7 @@ class Outputs {
 
     /** The no-overtaking sign's own layer: on the HUD centred under the speed sign (above it where there
      * is no room below), on the cluster level with it, on its right (on its left at the panel's right edge). */
-    _applyPass(surface, on, w, yld, hasNext) {
+    _applyPass(surface, on, ended, w, yld, hasNext) {
         const cr = this.cr, key = surface + 'Pass', T = TARGETS[surface], hud = surface === 'hud';
         let L = this.layers[key], place = null;
         if (on) {
@@ -263,14 +270,20 @@ class Outputs {
         if (!L) {
             const ref = cr.image(Object.assign({ target: surface, class: hud ? 'alert' : 'overlay', z: (hud ? 900 : 0) + 18, iw: place.w * TEXTURE_SCALE, ih: place.h * TEXTURE_SCALE, sampling: 'bilinear', opacity: level,
                 fps: 20, visible: 1, contend: 0, yield: yld }, place));
-            this.layers[key] = { ref, place, visible: true, yld, level };
+            L = this.layers[key] = { ref, place, visible: true, yld, level, key: '' };
             this._revealing();
-            cr.pixels(ref, passFrame(place.w).px);
-            return;
         }
+        const picture = ended === undefined ? 'plain' : 'end ' + ended;
+        if (L.key !== picture) { cr.pixels(L.ref, passFrame(place.w, ended).px); L.key = picture; }
         if (L.place.x !== place.x || L.place.y !== place.y) { cr.set(L.ref, place); L.place = place; }
         if (L.yld !== yld) { cr.set(L.ref, { yield: yld }); L.yld = yld; }
         this._reveal(L, true);
+    }
+
+    _animateEnd() {
+        if (this.endTimer) return;
+        this.endTimer = setTimeout(() => { this.endTimer = null; this._apply(Date.now()); }, END_STEP_MS);
+        if (this.endTimer.unref) this.endTimer.unref();
     }
 
     /** A new layer comes in from nothing; one that takes a visible one's place (another size, the camera's label) is there at once. */

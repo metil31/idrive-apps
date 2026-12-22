@@ -18,11 +18,19 @@ function curve(points) {
     return out;
 }
 
-/** The hat with `unit` pixels per grid unit. */
-function drawHat(unit) {
+/** The hat's tail swings round the top of the hat: more towards the pompom, nothing below it, where the fur is. */
+function swing([x, y], angle) {
+    const along = Math.max(0, Math.min(1, (x - 74) / 24)), down = Math.max(0, Math.min(1, (70 - y) / 12));
+    const turn = angle * along * along * (3 - 2 * along) * down, cos = Math.cos(turn), sin = Math.sin(turn);
+    return [80 + (x - 80) * cos - (y - 16) * sin, 16 + (x - 80) * sin + (y - 16) * cos];
+}
+
+/** The hat with `unit` pixels per grid unit; sway: the tail's angle, radians. */
+function drawHat(unit, sway = 0) {
     const canvas = new Canvas(Math.ceil(WIDTH * unit), Math.ceil(HEIGHT * unit));
     const [cx, cy] = REST, cos = Math.cos(TILT), sin = Math.sin(TILT);
-    const at = ([x, y]) => [(cx + (x - cx) * cos - (y - cy) * sin) * unit, (cy + (x - cx) * sin + (y - cy) * cos) * unit];
+    const place = ([x, y]) => [(cx + (x - cx) * cos - (y - cy) * sin) * unit, (cy + (x - cx) * sin + (y - cy) * cos) * unit];
+    const at = point => place(sway ? swing(point, sway) : point);
     const fill = (points, color) => canvas.fill(curve(points).map(at), color);
     const ball = (x, y, r, color) => { const [px, py] = at([x, y]); canvas.circle(px, py, r * unit, color); };
 

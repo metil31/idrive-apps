@@ -2,7 +2,7 @@
   "id": "cluster_logo",
   "title": "Cluster Logo",
   "description": "Adjustable satin-silver M badges on the full iDrive 7 instrument cluster.",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -20,6 +20,11 @@
     },
     "de.bmw.infrastructure.VehicleCondition": {
       "VehicleCondition": "rs"
+    },
+    "de.bmw.body.Light": {
+      "_optional": "Turn signals, for the Christmas lights to blink with",
+      "StatusFunctionsIndicators": "s",
+      "StatusFunctionsIndicators2": "s"
     },
     "de.bmw.infotainment.vehicle.Vehicle2": {
       "statusCarSpeed2": "rs"
@@ -45,9 +50,9 @@
         ["dropdown","CL_BOOST","Letters in XtraBoost",["Same letters","Shadowline"]],
         ["checkbox","CL_GLOW","Red glow in XtraBoost"],
         ["dropdown","CL_STREAKS","Speed streaks in XtraBoost",["Off","On entry","All the time"]],
-        ["checkbox","CL_SHINE","Light sweep at start and in XtraBoost"],
+        ["checkbox","CL_SHINE","Light sweeps over the logo"],
         ["checkbox","CL_HAT","Christmas hat"],
-        ["checkbox","CL_SNOW","Snow"],
+        ["checkbox","CL_SNOW","Snow, also on the letters"],
         ["checkbox","CL_LIGHTS","Christmas lights"],
         ["dropdown","CL_LIGHTS_COLOR","Light colour",["Mixed","M colours","Warm white","Cold white"]],
         ["text","CL_STATUS","Status"],
@@ -94,9 +99,9 @@
       "CL_BOOST": ["Litere in XtraBoost",["Aceleasi litere","Shadowline"]],
       "CL_GLOW": ["Aura rosie in XtraBoost"],
       "CL_STREAKS": ["Dare de viteza in XtraBoost",["Oprite","La intrare","Mereu"]],
-      "CL_SHINE": ["Reflex la pornire si in XtraBoost"],
+      "CL_SHINE": ["Reflexe de lumina pe logo"],
       "CL_HAT": ["Caciula de Craciun"],
-      "CL_SNOW": ["Fulgi"],
+      "CL_SNOW": ["Fulgi si zapada pe litere"],
       "CL_LIGHTS": ["Instalatie de Craciun"],
       "CL_LIGHTS_COLOR": ["Culoarea luminilor",["Colorata","Culorile M","Alb cald","Alb rece"]],
       "CL_STATUS": ["Stare"],
