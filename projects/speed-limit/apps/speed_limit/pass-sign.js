@@ -6,9 +6,8 @@
  *   passFrame(size) -> { size, px }     passSize(size): its width for a speed sign of this size
  */
 const { ScaledCanvas } = require('./kit/canvas');
-const { TEXTURE_SCALE } = require('./sign');
+const { TEXTURE_SCALE, RED, WHITE, BLACK, INNER } = require('./sign');
 
-const RED = '#d0021b', WHITE = '#ffffff', BLACK = '#111111';
 const passSize = (size) => Math.round(size * 0.84);
 
 /** A car from behind, w wide, its middle at cx, cy. */
@@ -25,10 +24,10 @@ function car(c, cx, cy, w, col) {
 
 function passFrame(size) {
     const c = new ScaledCanvas(size, size, TEXTURE_SCALE), m = size / 2, r = m - 1;
-    c.circle(m, m, r, WHITE);
-    c.arc(m, m, r * 0.82, r, 0, 360, RED);
-    car(c, m - r * 0.385, m, r * 0.7, RED);
-    car(c, m + r * 0.385, m, r * 0.7, BLACK);
+    c.circle(m, m, r * 0.9, WHITE);
+    c.arc(m, m, r * INNER, r, 0, 360, RED);
+    car(c, m - r * 0.36, m, r * 0.65, RED);
+    car(c, m + r * 0.36, m, r * 0.65, BLACK);
     const px = c.canvas.d;
     return { size, px: Buffer.from(px.buffer, px.byteOffset, px.length) };
 }

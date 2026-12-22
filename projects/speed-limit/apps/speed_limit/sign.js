@@ -5,37 +5,50 @@
  *   drawSign(60, { size: 96, inferred, over, camera: '350 m' })  -> { w, h, px (straight-alpha RGBA Buffer), key }
  *   paintSign(surface, cx, cy, r, 60, { inferred, over })  on a kit canvas.js Canvas or record.js Recorder (the page)
  *
- * The European sign: a white disc, a red ring, the limit in black. A limit that is only the road's default (no
+ * The look of BMW's iDrive 8 signs. The European sign: a white disc, a red ring, the limit in black. A limit that is only the road's default (no
  * limit tagged on the map) has a grey ring and a grey dot under the number, so it reads as a guess. Over the limit
  * (the threshold set): the disc turns red and the number white. No limit known (limit null): three dashes in a grey
- * ring, as BMW's Speed Limit Info shows then. A speed camera ahead (opts.camera, its distance): a pill tucked behind
- * the sign's right edge, as one with it: a camera and the distance, white like the disc (red when over the limit);
+ * ring, as BMW's Speed Limit Info shows then. A speed camera ahead (opts.camera, its distance): a dark label tucked behind
+ * the sign's right edge, as one with it: a camera and the distance (red when over the limit);
  * the picture is then wider than tall, the sign at its left. Outside the shapes everything is transparent (on the
  * HUD, black and transparent are both see-through).
  */
 const { Canvas, ScaledCanvas } = require('./kit/canvas');
 
 const TEXTURE_SCALE = 2;
-const RED = '#d0021b', GREY = '#8a9099', WHITE = '#ffffff', BLACK = '#111111';
+const RED = '#c8101e', GREY = '#8a9099', WHITE = '#f5f5f5', BLACK = '#141414';
+const LABEL = '#141617', EDGE = [96, 106, 110], UNIT = '#8b979b';
+const INNER = 0.77;                 // the ring's inner edge, of the sign's radius
+
+/** A dark label with square corners and a thin light line along its top and bottom that fades out towards the disc. */
+function label(c, x, y, w, h, discLeft, fill) {
+    c.fillRect(x, y, w, h, fill || LABEL);
+    const line = Math.max(1, h * 0.03), steps = 24, sw = w / steps;
+    for (let i = 0; i < steps; i++) {
+        const u = (discLeft ? i + 1 : steps - i) / steps, col = EDGE.concat(Math.round(255 * Math.min(1, u * 1.3)));
+        c.fillRect(x + i * sw, y, sw, line, col);
+        c.fillRect(x + i * sw, y + h - line, sw, line, col);
+    }
+}
 
 function paintSign(c, cx, cy, r, limit, opts) {
     const o = opts || {};
     if (!limit) {
         // no limit known (as BMW's Speed Limit Info): the sign with three dashes, grey ring (not a sign on the road)
-        c.circle(cx, cy, r, WHITE);
-        c.arc(cx, cy, r * 0.8, r, 0, 360, GREY);
+        c.circle(cx, cy, r * 0.9, WHITE);     // (inside the ring: no light fringe)
+        c.arc(cx, cy, r * INNER, r, 0, 360, GREY);
         const w = r * 0.3, h = Math.max(2, r * 0.13), gap = r * 0.09, x0 = cx - (3 * w + 2 * gap) / 2;
         for (let i = 0; i < 3; i++) c.fillRect(x0 + i * (w + gap), cy - h / 2, w, h, BLACK);
         return;
     }
     if (o.over) {
         c.circle(cx, cy, r, RED);
-        c.arc(cx, cy, r * 0.8, r * 0.86, 0, 360, WHITE);
+        c.arc(cx, cy, r * 0.8, r * 0.85, 0, 360, WHITE);
     } else {
-        c.circle(cx, cy, r, WHITE);
-        c.arc(cx, cy, r * 0.8, r, 0, 360, o.inferred ? GREY : RED);
+        c.circle(cx, cy, r * 0.9, WHITE);
+        c.arc(cx, cy, r * INNER, r, 0, 360, o.inferred ? GREY : RED);
     }
-    const t = String(limit), sz = r * (t.length >= 3 ? 0.78 : 1.0);
+    const t = String(limit), sz = r * (t.length >= 3 ? 0.72 : 0.92);
     c.text(t, cx, cy + sz * 0.36, sz, o.over ? WHITE : BLACK, { literal: true, font: 'bold', align: 'center' });
     if (o.inferred && !o.over) c.circle(cx, cy + r * 0.56, Math.max(2, r * 0.07), GREY);
 }
@@ -51,8 +64,8 @@ function camGlyph(c, cx, cy, s, col, bg) {
 
 /** The pill's parts for a sign of this size: its height, the glyph's width, the text's size and where they start. */
 function pill(size) {
-    const h = Math.round(size * 0.64), g = h * 0.62;
-    return { h, y: Math.round((size - h) / 2), x: Math.round(size * 0.5), g, gx: size + 2 + g * 0.55, ts: h * 0.5 };
+    const h = Math.round(size * 0.5), g = h * 0.72;
+    return { h, y: Math.round((size - h) / 2), x: Math.round(size * 0.5), g, gx: size + 2 + g * 0.7, ts: h * 0.56 };
 }
 let measure = null;
 /** The width of the picture: the sign alone, or with the camera pill (one width for every distance: sized for the
@@ -74,15 +87,15 @@ function drawSign(limit, opts) {
     if (o.camera) {
         // the pill: from under the sign's inner half to the picture's far edge, 64 % of the sign's height; the camera
         // next to the sign, the distance after it
-        const P = pill(size), fill = o.over ? RED : WHITE, ink = o.over ? WHITE : BLACK;
+        const P = pill(size), fill = o.over ? RED : LABEL, ink = WHITE;
         const ts = { literal: true, font: 'bold' }, text = String(o.camera);
         if (left) {
-            c.roundRect(1, P.y, W - P.x - 1, P.h, P.h / 2, fill);
+            label(c, 0, P.y, W - P.x, P.h, false, fill);
             const gx = W - P.gx;
             camGlyph(c, gx, size / 2, P.g, ink, fill);
             c.text(text, gx - P.g * 0.62 - 2, size / 2 + P.ts * 0.36, P.ts, ink, Object.assign({ align: 'right' }, ts));
         } else {
-            c.roundRect(P.x, P.y, W - P.x - 1, P.h, P.h / 2, fill);
+            label(c, P.x, P.y, W - P.x, P.h, true, fill);
             camGlyph(c, P.gx, size / 2, P.g, ink, fill);
             c.text(text, P.gx + P.g * 0.62 + 2, size / 2 + P.ts * 0.36, P.ts, ink, ts);
         }
@@ -98,4 +111,4 @@ function drawSign(limit, opts) {
         key: [limit, size, !!o.inferred, !!o.over, !!o.demo, o.camera || '', left ? 'L' : 'R'].join(':') };
 }
 
-module.exports = { drawSign, paintSign, signWidth, TEXTURE_SCALE };
+module.exports = { drawSign, paintSign, signWidth, label, TEXTURE_SCALE, RED, WHITE, BLACK, UNIT, INNER };
