@@ -1,6 +1,6 @@
 'use strict';
 /**
- * pass-sign.js - the no-overtaking sign, under the speed limit as BMW shows it: a white disc, a red ring, a red car on
+ * pass-sign.js - the no-overtaking sign, shown with the speed limit: a white disc, a red ring, a red car on
  * the left and a black one on the right. Node 8.
  *
  *   passFrame(size) -> { size, px }     passSize(size): its width for a speed sign of this size

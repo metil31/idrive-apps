@@ -16,7 +16,7 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 | --- | --- | --- |
 | **Metil's HUD Apps** | 0.2.10 | Turn signals, native CarPlay ETA, and now-playing information |
 | **Waze ETA iOS** | 0.3.15 | Waze ETA, turns, roundabout exit number, lane guidance and forks |
-| **Speed Limit Romania** | 1.5.0 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
+| **Speed Limit Romania** | 1.5.1 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
 | **Cluster Logo** | 0.1.7 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa |
 | **Drive Temps** | 0.1.5 | Temperatures on the HUD and cluster, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
@@ -60,7 +60,7 @@ Reading Waze requires the app visible on the main iDrive screen in Apple CarPlay
 
 See [data provenance and verification](projects/speed-limit/VERIFICARE.md) for the offline pack and the difference between source disagreement and a verified permanent correction. Follow the actual road signs.
 
-**Show no overtaking** adds that sign under the speed limit. It comes from signs that Mapillary's images showed in 2022 or later and from roads tagged so in OpenStreetMap. It stays up to the end sign, the next junction with a larger road, a roundabout, or 1.5 km after the last sign seen. Roads without recent images show nothing. **Give way and STOP** come from OpenStreetMap and Mapillary; the entries of mapped roundabouts where neither has a sign get a give way sign by rule. Each display has its own switch for them. Check both with `node projects/speed-limit/kit/tools/test_speed_limit_signs.js`.
+**Show no overtaking** adds that sign under the speed limit on the HUD and beside it on the cluster. It comes from signs that Mapillary's images showed in 2022 or later and from roads tagged so in OpenStreetMap. It stays up to the end sign, the next junction with a larger road, a roundabout, or 1.5 km after the last sign seen. Roads without recent images show nothing. **Give way and STOP** come from OpenStreetMap and Mapillary; the entries of mapped roundabouts where neither has a sign get a give way sign by rule. Each display has its own switch for them. Check both with `node projects/speed-limit/kit/tools/test_speed_limit_signs.js`.
 
 **Show the next limit ahead** adds a smaller sign above the current one with the distance, from 300 m. It follows the road in the offline map and appears only when the map has the next limit tagged and the way ahead is clear, so it stays hidden before forks and roundabouts. It is also hidden while Waze shows a different current limit from the map. Check it with `node projects/speed-limit/kit/tools/test_speed_limit_next.js`.
 

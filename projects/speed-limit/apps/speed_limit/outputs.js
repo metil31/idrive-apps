@@ -9,7 +9,7 @@
  * Cluster: draws on the full iDrive 7 panel, independently of any map or navigation app.
  * A view with camera: '350 m' (a speed camera ahead) adds the camera pill to the sign's right (sign.js).
  * A view with next: { limit, text: '300 m' } adds the next limit above the sign, partly behind it (next-sign.js).
- * A view with noOvertaking adds that sign under the speed limit (pass-sign.js).
+ * A view with noOvertaking adds that sign under the speed limit on the HUD, beside it on the cluster (pass-sign.js).
  * HUD (800 x 480): beside BMW's own speed (transparent pixels are see-through); it gives way to BMW's pop-ups on the
  * HUD (yield 1), unless setting "hudKeep" keeps it over them (yield 0).
  * Each place has its size and offset settings: hudSize/X/Y, clusterSize/X/Y (the panel). A view
@@ -222,16 +222,23 @@ class Outputs {
         if (L.key !== picture) { cr.pixels(L.ref, nextFrame(next, w.size, left).px); L.key = picture; }
     }
 
-    /** The no-overtaking sign's own layer: centred under the speed sign, above it where there is no room below. */
+    /** The no-overtaking sign's own layer: on the HUD centred under the speed sign (above it where there
+     * is no room below), on the cluster level with it, on its right (on its left at the panel's right edge). */
     _applyPass(surface, on, w, yld, hasNext) {
         const cr = this.cr, key = surface + 'Pass', T = TARGETS[surface], hud = surface === 'hud';
         let L = this.layers[key], place = null;
         if (on) {
             const d = passSize(w.size), gap = Math.max(2, Math.round(w.size * 0.05));
-            const x = w.x + (w.pillLeft ? w.W - w.size : 0) + Math.round((w.size - d) / 2);
-            const below = w.y + w.size + gap, above = w.y - gap - d;
-            const y = below + d <= T.h ? below : !hasNext && above >= 0 ? above : -1;
-            if (y >= 0) place = { x, y, w: d, h: d };
+            const middle = Math.round((w.size - d) / 2);
+            if (hud) {
+                const below = w.y + w.size + gap, above = w.y - gap - d;
+                const y = below + d <= T.h ? below : !hasNext && above >= 0 ? above : -1;
+                if (y >= 0) place = { x: w.x + middle, y, w: d, h: d };
+            } else {
+                const right = w.x + w.W + gap, left = w.x - gap - d;
+                const x = right + d <= T.w ? right : left;
+                if (x >= 0) place = { x, y: w.y + middle, w: d, h: d };
+            }
         }
         if (!place) {
             if (L && L.visible) { cr.set(L.ref, { visible: 0 }); L.visible = false; }

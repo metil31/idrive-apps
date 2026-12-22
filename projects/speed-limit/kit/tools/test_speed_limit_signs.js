@@ -48,7 +48,7 @@ j.update({ x: 50, y: 0 }, Object.assign({}, road, { dir: -1 }));
 assert.strictEqual(j.update({ x: 50, y: 0 }, Object.assign({}, road, { dir: -1 })), null);
 pack.close();
 
-// its layer: under the speed sign, which is not sent again; gone with it and while a priority sign shows
+// its layer: under the speed sign on the HUD, beside it on the cluster; which is not sent again; gone with it and while a priority sign shows
 assert.strictEqual(passFrame(74).px.length, 74 * 2 * 74 * 2 * 4);
 const values = { show: 'both', hudSize: 88, hudX: 0, hudY: 0, clusterSize: 110, clusterX: 0, clusterY: 0, junctionHud: true, junctionCluster: true };
 const out = new Outputs('t', null, { get: (k) => values[k] }), layers = {}, calls = [];
@@ -68,7 +68,13 @@ assert.strictEqual(layers[out.layers.panelPass.ref].class, 'overlay');
 calls.length = 0;
 out.update({ limit: 50, noOvertaking: true, camera: '200 m' }, 3);
 const cluster = layers[out.layers.panelPass.ref], camera = layers[out.layers.panel.ref];
-assert.ok(cluster.visible === 1 && Math.abs(cluster.x + cluster.w / 2 - (camera.x + camera.w - 55)) <= 1, 'under the disc, not under the camera pill');
+const level = (a, b) => Math.abs(a.y + a.h / 2 - b.y - b.h / 2) <= 1;
+assert.ok(cluster.visible === 1 && level(cluster, camera) && cluster.x >= camera.x + camera.w, 'beside the disc, clear of the camera pill on its left');
+values.clusterX = 1049;
+out.update({ limit: 50, noOvertaking: true }, 3);
+const edge = layers[out.layers.panel.ref];
+assert.ok(cluster.visible === 1 && level(cluster, edge) && cluster.x + cluster.w <= edge.x, 'at the right edge: on the left');
+values.clusterX = 0;
 values.hudY = 140;
 out.update({ limit: 50, noOvertaking: true }, 4);
 assert.ok(pass.visible === 1 && pass.y + pass.h < out.layers.hud.place.y, 'no room below: above');
