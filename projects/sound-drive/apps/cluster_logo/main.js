@@ -19,8 +19,8 @@ const SIZES = [14, 18, 22, 26, 30, 34, 38, 44, 50, 56];
 const CONDITION = 'de.bmw.infrastructure.VehicleCondition';
 const DIRECTIONS = [['LEFT', 'x', -10], ['RIGHT', 'x', 10], ['UP', 'y', -10], ['DOWN', 'y', 10]];
 const DEFAULT_SIZE = 4;
-const TONE_KEYS = ['light', 'medium', 'dark', 'shadowline', 'carbon'];
-const BOOST_KEYS = ['same', 'shadowline', 'carbon'];
+const TONE_KEYS = ['light', 'medium', 'dark', 'shadowline'];
+const BOOST_KEYS = ['same', 'shadowline'];
 const STREAK_KEYS = ['off', 'entry', 'always'];
 const GLOW_STEP_MS = 100, STREAK_STEP_MS = 50, KEPT_PICTURES = 4;
 const SHINE_STEP_MS = 40, SHINE_AFTER_MS = 500, SNOW_STEP_MS = 100, LIGHTS_STEP_MS = 200;
@@ -46,7 +46,7 @@ function toneOf(settings) {
 
 const isBoost = settings => settings.driving() !== null && settings.profile() === 'sport';
 
-const boostLook = settings => BOOST_KEYS.includes(settings.get('boostLook')) ? settings.get('boostLook') : 'shadowline';
+const boostLook = settings => BOOST_KEYS.includes(settings.get('boostLook')) ? settings.get('boostLook') : 'same';
 const streaksOf = settings => STREAK_KEYS.includes(settings.get('boostStreaks')) ? settings.get('boostStreaks') : 'entry';
 
 /** The tone shown: XtraBoost may have its own. */

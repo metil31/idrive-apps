@@ -17,7 +17,7 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 | **Metil's HUD Apps** | 0.3.0 | Turn signals, native CarPlay ETA, now-playing information, and the NAV and MAP keys opening CarPlay |
 | **Waze ETA iOS** | 0.4.0 | Waze ETA, turns with an arrow that bends as you get closer, roundabout exit number, lane guidance and forks |
 | **Speed Limit Romania** | 1.6.0 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
-| **Cluster Logo** | 0.3.0 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, carbon, a light sweep, its own look in XtraBoost, and optional Christmas hat, snow and lights |
+| **Cluster Logo** | 0.3.1 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, a light sweep, a glow and streaks in XtraBoost, and optional Christmas hat, snow and lights |
 | **Drive Temps** | 0.2.0 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
 | **Nav Data Test** | 0.2.0 | Temporary: shows whether the phone's navigation app sends turns to the car. Reads only |
@@ -83,7 +83,7 @@ Select an emblem from **BMW M**, **M Performance**, **Electric M**, or **Custom*
 
 Choose **Preview logo** while stationary in READY to position the selected badge. Use the four direction buttons for 10 px steps, the size slider for heights from 14 to 56 px, or **Default position** to move it back to the top center. The preview ends when the vehicle moves, you leave the menu, or after 90 seconds. Enable **Show on cluster** to display the saved badge in READY. The live overlay starts switched off. [Badge references and credits](projects/sound-drive/apps/cluster_logo/NOTICE)
 
-**Letters** picks one of three silver tones Shadowline (dark letters with the stripes in colour) or carbon. **In XtraBoost** the badge can turn Shadowline or carbon by itself, with a red glow that breathes slowly and speed streaks on its left side, on entry or all the time. A band of light runs once over it when it appears and on going into XtraBoost. The Christmas hat, the snow and the lights each have a switch and stay as you leave them; the lights come mixed, in the M colours, warm white or cold white.
+**Letters** picks one of three silver tones or Shadowline, dark letters with the stripes in colour. In XtraBoost any badge, with or without the Christmas decor, gets a red glow that breathes slowly and speed streaks on its left side, on entry or all the time; **Letters in XtraBoost** can also turn it Shadowline. A band of light runs once over it when it appears and on going into XtraBoost. The Christmas hat, the snow and the lights each have a switch and stay as you leave them; the lights come mixed, in the M colours, warm white or cold white.
 
 ## Drive Temps
 

@@ -254,13 +254,14 @@ async function main() {
     assert.ok(last.shine.length > 10 && last.shine.length < 40, 'one sweep: ' + last.shine.length);
     const light = last.shine.map(([, bytes]) => bytes.reduce((sum, value) => sum + value, 0)), rest = light[light.length - 1];
     assert.ok(Math.max(...light) > rest && light.every(value => value >= rest));
-    // XtraBoost: Shadowline and another sweep; Comfort: the silver again, no sweep
+    // XtraBoost: the same letters with a sweep, glow and streaks, over the snow and the lights
     const shone = last.shine.length;
     settings.set('comfortMode', 'same');
     hooks.statusFESVehicleDynamicSwitchHMI({ actualValueModeDrivingExperience: 4 });
     const silver = last.calls.filter(call => call[0] === 'image').length;
     hooks.statusFESVehicleDynamicSwitchHMI({ actualValueModeDrivingExperience: 28 });
-    assert.strictEqual(last.calls.filter(call => call[0] === 'image').length, silver + 1);
+    assert.strictEqual(last.calls.filter(call => call[0] === 'image').length, silver, 'the letters chosen stay');
+    assert.ok(last.glow.length && last.streak.length && last.decor.length > last.decorDrops, 'glow, streaks and decor together');
     await new Promise(resolve => setTimeout(resolve, 1900));
     assert.ok(last.shine.length > shone + 10);
     // the glow breathes by opacity and leaves the letters free; the streaks ran at the entry, then went
@@ -282,8 +283,8 @@ async function main() {
     await new Promise(resolve => setTimeout(resolve, 300));
     assert.deepStrictEqual([last.runs, last.levels.length], still, 'both off');
     const shown = last.calls.filter(call => call[0] === 'image').length;
-    actions.CL_BOOST({ row: 2 });
-    assert.strictEqual(last.calls.filter(call => call[0] === 'image').length, shown + 1, 'carbon');
+    actions.CL_BOOST({ row: 1 });
+    assert.strictEqual(last.calls.filter(call => call[0] === 'image').length, shown + 1, 'or Shadowline, when chosen');
     actions.CL_SHINE(); actions.CL_BOOST({ row: 0 });
     const quiet = last.shine.length;
     hooks.statusFESVehicleDynamicSwitchHMI({ actualValueModeDrivingExperience: 4 });

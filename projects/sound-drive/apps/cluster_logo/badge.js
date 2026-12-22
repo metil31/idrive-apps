@@ -34,7 +34,7 @@ const STRIPES = [
 ];
 const SILVER = ['#afb0b2', '#c5c6c8', '#e7e8ea', '#ececed', '#c4c5c8', '#a8aaae', '#b6b7ba', '#a5a7aa'];
 // How much of the light silver each tone keeps.
-const TONES = { light: 1, medium: 0.84, dark: 0.68, shadowline: 0.33, carbon: 'carbon' };
+const TONES = { light: 1, medium: 0.84, dark: 0.68, shadowline: 0.33 };
 const HEIGHT = 88;
 const MAX_SCALE = 4;
 const MAX_TEXTURE_WIDTH = 1920;
@@ -82,25 +82,8 @@ function plan(label) {
         scale, shapes, suffix, suffixX, hatX };
 }
 
-/**
- * Carbon fibre, a 2 x 2 twill under clear lacquer: each tow runs over two and under two, a step further on every row,
- * which makes the diagonal. The upright tows catch the light, the lying ones stay dark. Grey for a point of the badge.
- */
-const TOW = 7.4, FIBRE = 0.9;
-function carbon(x, y) {
-    const column = Math.floor(x / TOW), row = Math.floor(y / TOW), u = x / TOW - column, v = y / TOW - row;
-    const step = ((column + row) % 4 + 4) % 4, upright = step < 2;
-    // across: the round of the tow; along: a float two tows long, high in the middle and dipping under at its ends
-    const across = upright ? u : v, along = (upright ? v + (step === 1 ? 1 : 0) : u + (step === 3 ? 1 : 0)) / 2;
-    const round = Math.sqrt(Math.max(0, 1 - Math.pow(2 * across - 1, 2) * 0.92)), rise = Math.sin(Math.PI * (0.08 + 0.84 * along));
-    const fibre = 1 + 0.1 * Math.sin((upright ? x : y) * 2 * Math.PI / FIBRE);
-    const weave = (upright ? 24 + 74 * rise : 10 + 24 * rise) * (0.35 + 0.65 * round) * fibre;
-    const lacquer = 50 * Math.exp(-Math.pow((y - 20) / 13, 2)) + 16 * Math.exp(-Math.pow((y - 66) / 9, 2));
-    return Math.min(255, 7 + weave + lacquer);
-}
-
 function paintShape(pixels, width, shape, scale, tone) {
-    const woven = shape.colors === SILVER && tone === 'carbon', keep = shape.colors === SILVER && !woven ? tone : 1;
+    const keep = shape.colors === SILVER ? tone : 1;
     const paths = shape.paths.map(path => path.split(' ').map(pair => pair.split(',').map(Number)));
     const bottom = Math.max(...paths.map(points => Math.max(...points.map(point => point[1]))));
     for (let row = 0; row < Math.floor(bottom * scale); row++) {
@@ -131,9 +114,8 @@ function paintShape(pixels, width, shape, scale, tone) {
                 const edge = shape.colors === SILVER && py < 39 ? Math.max(0, 1 - (column + 0.5 - left) / (1.8 * scale)) * 3 : 0;
                 const existing = pixels[dest + 3] / 255;
                 const alpha = Math.min(1, existing + coverage);
-                const grey = woven ? carbon((column + 0.5) / scale, py) : 0;
                 for (let channel = 0; channel < 3; channel++) {
-                    pixels[dest + channel] = Math.round((pixels[dest + channel] * existing + (woven ? grey : Math.min(255, color[channel] + brush + edge - faceShade + reflection)) * keep * coverage) / (existing + coverage));
+                    pixels[dest + channel] = Math.round((pixels[dest + channel] * existing + Math.min(255, color[channel] + brush + edge - faceShade + reflection) * keep * coverage) / (existing + coverage));
                 }
                 pixels[dest + 3] = Math.round(255 * alpha);
             }
@@ -184,7 +166,7 @@ function draw(art, toneName = 'light') {
     const canvas = new Canvas(art.iw, art.ih);
     for (const shape of art.shapes) paintShape(canvas.d, canvas.w, shape, art.scale, tone);
     if (art.mht) drawMhtPlate(canvas);
-    if (art.suffix) canvas.text(art.suffix.toUpperCase(), art.suffixX * art.scale, 63 * art.scale, 35 * art.scale, [201, 204, 212].map(value => Math.round(value * (tone === 'carbon' ? 0.5 : tone))).concat(255), TITLE);
+    if (art.suffix) canvas.text(art.suffix.toUpperCase(), art.suffixX * art.scale, 63 * art.scale, 35 * art.scale, [201, 204, 212].map(value => Math.round(value * tone)).concat(255), TITLE);
     return canvas;
 }
 
