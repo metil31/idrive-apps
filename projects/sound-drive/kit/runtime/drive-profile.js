@@ -7,6 +7,7 @@
  * or "hide" (the app's display switches read as off).
  *
  *   const profiles = driveProfiles(ctx, { keys: ['x', 'y', 'size', 'hud'], enables: ['hud'] });
+ * options.groups: listeners also hear of a change within Comfort's modes, for live.group().
  * options.off gives a switch's value while hidden where false isn't it, e.g. { show: 'off' }.
  *
  *   profiles.live   settings for what is drawn: the mode being driven, or the one being edited while the menu is open
@@ -24,20 +25,29 @@ const CLOSE_MS = 1500;
 const instances = new WeakMap();
 
 /** 'sport' (the XtraBoost layout), 'comfort' or null (not a driving mode). Wire numbers as Redline reads them:
- * 28 XtraBoost; 1-3 Sport, 15 / 16 / 23 plug-in hybrid Sport and every calmer mode (Comfort, Eco Pro, Adaptive,
+ * 28 and 23 (PHEV_SPORT_PLUS) XtraBoost; 1-3 Sport, 15 / 16 plug-in hybrid Sport and every calmer mode (Comfort, Eco Pro, Adaptive,
  * Hybrid, Electric, battery control) use Comfort's layout. */
 function driveModeOf(raw) {
     if (raw === undefined || raw === null) return null;
     if (typeof raw === 'object') return driveModeOf(raw.actualValueModeDrivingExperience);
     const n = Number(raw);
     if (!isNaN(n) && String(raw).trim() !== '') {
-        if (n === 28) return 'sport';
-        return (n >= 1 && n <= 10) || (n >= 15 && n <= 23) ? 'comfort' : null;
+        if (n === 28 || n === 23) return 'sport';
+        return (n >= 1 && n <= 10) || (n >= 15 && n <= 22) ? 'comfort' : null;
     }
     const s = String(raw).toUpperCase();
     // a plug-in hybrid's XtraBoost arrives as PHEV_SPORT_PLUS (seen on an X3 30e, 2026-12-13)
     if (/BOOST|PHEV_SPORT_PLUS/.test(s)) return 'sport';
     return /SPORT|COMFORT|ECO|ADAPTIV|HYBRID|ELECTRIC|BATTERY|TRAFFIC/.test(s) ? 'comfort' : null;
+}
+
+/** The kind of mode, for what is chosen for each: 'boost', 'sport', 'electric', 'comfort' (all the others) or null. */
+function driveGroupOf(raw) {
+    const mode = driveModeOf(raw), value = raw && typeof raw === 'object' ? raw.actualValueModeDrivingExperience : raw;
+    if (mode !== 'comfort') return mode && 'boost';
+    const n = Number(value), s = String(value).toUpperCase();
+    if (n >= 1 && n <= 3 || n === 15 || n === 16 || /SPORT/.test(s)) return 'sport';
+    return n === 20 || n === 21 || /ELECTRIC/.test(s) ? 'electric' : 'comfort';
 }
 
 function driveProfiles(ctx, options) {
@@ -47,7 +57,7 @@ function driveProfiles(ctx, options) {
     const enables = new Set(options.enables || []);
     const off = options.off || {};      // what a switch reads while Comfort is hidden, when not false (e.g. { show: 'off' })
     const listeners = [];
-    let drive = null, raw = null, editing = null, menuOpen = false, sub = null, retry = null, stopped = false;
+    let drive = null, driven = null, raw = null, editing = null, menuOpen = false, sub = null, retry = null, stopped = false;
 
     const comfortMode = () => MODES.includes(base.get('comfortMode')) ? base.get('comfortMode') : 'same';
     function store() {
@@ -93,6 +103,8 @@ function driveProfiles(ctx, options) {
             onChange: fn => { listeners.push(fn); },
             profile: profileOf,
             boost: () => drive !== null && profileOf() === 'sport',         // not before the car has said it
+            // the kind of mode shown: while the menu edits a layout, that layout's
+            group: () => drive === null ? null : profileOf() === 'sport' ? 'boost' : driven && driven !== 'boost' ? driven : 'comfort',
             hidden: () => comfort() && comfortMode() === 'hide',
         };
     }
@@ -104,7 +116,11 @@ function driveProfiles(ctx, options) {
         const m = driveModeOf(value);
         raw = value && typeof value === 'object' ? value.actualValueModeDrivingExperience : value;
         // a value that isn't a mode (as the car switches off) keeps the last one
-        if (m && m !== drive) { drive = m; changed(); }
+        if (!m) return;
+        const group = driveGroupOf(value), fresh = m !== drive || options.groups && group !== driven;
+        drive = m;
+        driven = group;
+        if (fresh) changed();
     }
     async function attach() {
         if (stopped || !ctx.signals || !ctx.signals.watch) return;
@@ -189,4 +205,4 @@ function driveProfiles(ctx, options) {
     return api;
 }
 
-module.exports = { driveProfiles, driveModeOf, CLOSE_MS };
+module.exports = { driveProfiles, driveModeOf, driveGroupOf, CLOSE_MS };

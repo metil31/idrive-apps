@@ -6,7 +6,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const { EventEmitter } = require('events');
-const { driveProfiles, driveModeOf, CLOSE_MS } = require('../runtime/drive-profile');
+const { driveProfiles, driveModeOf, driveGroupOf, CLOSE_MS } = require('../runtime/drive-profile');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // the same module in both kits
@@ -19,6 +19,11 @@ for (const [raw, mode] of [[28, 'sport'], ['XTRABOOST', 'sport'], [1, 'comfort']
     [7, 'comfort'], [10, 'comfort'], [17, 'comfort'], [22, 'comfort'], ['SPORT_DYNAMIC', 'comfort'], ['PHEV_SPORT_PLUS', 'sport'], ['PHEV_SPORT', 'comfort'], ['SPORT_EXPERT', 'comfort'], ['ECO_PRO_EFFICIENT', 'comfort'],
     ['COMFORT', 'comfort'], ['HYBRID', 'comfort'], [0, null], [63, null], [null, null], [{ actualValueModeDrivingExperience: 4 }, 'comfort']]) {
     assert.strictEqual(driveModeOf(raw), mode, 'mode ' + JSON.stringify(raw));
+}
+
+for (const [raw, group] of [[28, 'boost'], [23, 'boost'], ['PHEV_SPORT_PLUS', 'boost'], [1, 'sport'], [16, 'sport'], ['SPORT_DYNAMIC', 'sport'], ['PHEV_SPORT_STANDARD', 'sport'], [4, 'comfort'], [17, 'comfort'],
+    ['PHEV_HYBRID_STANDARD', 'comfort'], [22, 'comfort'], [20, 'electric'], [{ actualValueModeDrivingExperience: 'PHEV_ELECTRIC_STANDARD' }, 'electric'], [63, null], [null, null]]) {
+    assert.strictEqual(driveGroupOf(raw), group, 'group ' + JSON.stringify(raw));
 }
 
 function settingsOf(values) {

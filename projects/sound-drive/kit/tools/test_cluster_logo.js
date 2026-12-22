@@ -124,7 +124,7 @@ const ink = (canvas, x0, y0, x1, y1) => {
 let mirror = null, sent = 0, shifts = [];
 for (let step = 0; step < 240; step++) {
     const ms = step * 100, kmh = step < 60 ? 0 : step < 140 ? 130 : 20, signal = step > 180 && step < 210 ? { direction: 'left', phase: ms % 800 } : null;
-    const { canvas, areas } = scene.frame(ms, { kmh, signal, red: step > 100 && step < 160 ? 0.8 : 0 });
+    const { canvas, areas } = scene.frame(ms, { kmh, signal, light: step > 100 && step < 160 ? 0.8 : 0, tint: () => [35, 110, 255] });
     if (!areas) mirror = Buffer.from(canvas.d);
     else {
         const bytes = pack(canvas, areas);
@@ -201,6 +201,14 @@ const half = (bytes, right) => {
 const all = Buffer.from(lit.image.d.buffer), igniting = [0, 0.3, 0.6].map(part => glowOnTheWay(lit, 'ignite', part, 100));
 assert.ok(half(igniting[0], true) === 0 && half(igniting[1], false) > 20 * half(igniting[1], true) && half(igniting[2], true) > 0);
 assert.ok(igniting[1].some((value, at) => at % 4 === 1 && value > 120 && igniting[1][at + 2] > 100), 'the front is hot');
+// its colours: one along the badge, or the three of M from left to right; stronger and fainter
+const { glowColor } = require(path.join(appDir, 'boost')), small = overlay.downsample(badge.draw(m40e, 'medium'), capWidth, 56);
+assert.deepStrictEqual([glowColor('red', 0.5), glowColor('m', 0), glowColor('m', 0.5), glowColor('m', 1)], [[238, 36, 44], [70, 165, 255], [45, 85, 235], [238, 36, 44]]);
+const strong = drawGlow(small, null, null, 'm', 1.5), faint = drawGlow(small, null, null, 'blue', 0.55);
+const weight = box => { let sum = 0; for (let at = 3; at < box.image.d.length; at += 4) sum += box.image.d[at]; return sum; };
+assert.ok(weight(strong) > weight(lit) * 1.15 && weight(faint) < weight(lit) * 0.65);
+const bluish = glowOnTheWay(faint, 'ignite', 0.3, 100);
+for (let at = 0; at < bluish.length; at += 4) assert.ok(!bluish[at + 3] || bluish[at + 2] >= bluish[at], 'a blue glow has a blue fire');
 const going = [0, 0.4, 1].map(part => glowOnTheWay(lit, 'leave', part, 0));
 assert.ok(half(going[0], false) >= half(all, false) * 0.98 && half(going[1], true) < half(all, true) * 0.6 && half(going[1], false) > half(all, false) * 0.9);
 assert.strictEqual(half(going[2], true) + half(going[2], false), 0);
@@ -366,7 +374,7 @@ async function main() {
     assert.ok(last.runs > ended && last.streak.length === bright + 1, 'or run all the time');
     actions.CL_STREAKS({ row: 0 });
     const ends = () => last.gone.filter(ref => ref === 3).length, glowEnds = ends();
-    actions.CL_GLOW();
+    actions.CL_GLOW({ row: 0 });
     assert.strictEqual(ends(), glowEnds, 'the glow draws back first');
     await new Promise(resolve => setTimeout(resolve, 1100));
     assert.strictEqual(ends(), glowEnds + 1);
@@ -386,6 +394,72 @@ async function main() {
     const flakes = last.snow;
     await new Promise(resolve => setTimeout(resolve, 300));
     assert.strictEqual(last.snow, flakes, 'nothing runs once they are off');
+    // the decor's one switch: all of it when nothing was chosen, off and on with the choices kept
+    const chosen = () => ['christmasHat', 'snow', 'lights', 'decor'].map(key => values.get(key));
+    assert.deepStrictEqual(chosen(), [false, false, false, true]);
+    actions.CL_DECOR();
+    assert.deepStrictEqual(chosen(), [true, true, true, true]);
+    actions.CL_LIGHTS(); actions.CL_DECOR();
+    assert.deepStrictEqual(chosen(), [true, true, false, false]);
+    const without = last.snow;
+    await new Promise(resolve => setTimeout(resolve, 300));
+    assert.strictEqual(last.snow, without, 'no snow while the decor is off');
+    actions.CL_DECOR();
+    assert.deepStrictEqual(chosen(), [true, true, false, true]);
+    actions.CL_DECOR(); actions.CL_HAT(); actions.CL_HAT();
+    assert.strictEqual(values.get('decor'), true, 'choosing one brings it back');
+    actions.CL_HAT(); actions.CL_SNOW();
+    // a glow in other modes: a choice for each kind, another colour comes once the old one has drawn back
+    const glows = () => last.glow.length, mode = value => hooks.statusFESVehicleDynamicSwitchHMI({ actualValueModeDrivingExperience: value });
+    const tone = () => { for (let i = 0; i < last.glowBytes.length; i += 4) if (last.glowBytes[i + 3] > 60) return last.glowBytes[i] > last.glowBytes[i + 2] ? 'red' : 'blue'; return null; };
+    mode('PHEV_HYBRID_STANDARD');
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const calm = glows();
+    mode('PHEV_SPORT_STANDARD');
+    assert.strictEqual(glows(), calm, 'none until chosen');
+    actions.CL_GLOW_SPORT({ row: 2 });
+    assert.strictEqual(glows(), calm + 1);
+    assert.strictEqual(tone(), 'blue');
+    actions.CL_GLOW({ row: 1 });
+    mode('PHEV_SPORT_PLUS');
+    assert.strictEqual(glows(), calm + 1, 'the blue one first draws back');
+    await new Promise(resolve => setTimeout(resolve, 1100));
+    assert.strictEqual(glows(), calm + 2);
+    assert.strictEqual(tone(), 'red');
+    mode('PHEV_ELECTRIC_STANDARD');
+    await new Promise(resolve => setTimeout(resolve, 1100));
+    assert.strictEqual(glows(), calm + 2, 'Electric has its own choice');
+    actions.CL_GLOW_SPORT({ row: 0 });
+    actions.CL_STRENGTH({ row: 2 });
+    assert.strictEqual(values.get('strength'), 'high');
+    // the full preview: XtraBoost, the speed and the colours chosen, standing still, and over by itself or on moving
+    actions.CL_GLOW_ELECTRIC({ row: 3 });
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const seen = glows(), now = Date.now;
+    let ahead = 0;
+    Date.now = () => now() + ahead;
+    actions.CL_SHOW();
+    hooks.statusCarSpeed2({ speedVehicleCentreOfGravity: 0 });
+    await new Promise(resolve => setTimeout(resolve, 200));
+    const later = async ms => { ahead += ms; hooks.statusCarSpeed2({ speedVehicleCentreOfGravity: 0 }); await new Promise(resolve => setTimeout(resolve, 250)); };
+    await later(4000);
+    assert.strictEqual(service.demo.current(), 'show');
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    assert.ok(glows() > seen && last.streak.length > bright, 'XtraBoost in the preview');
+    await later(4900); await later(4000);
+    await later(4000);
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    assert.ok(service.demo.current() === 'show' && glows() > seen + 1, 'then the colour chosen for Electric');
+    await later(3600); await later(1200);
+    assert.strictEqual(service.demo.selected(), null, 'and it ends by itself');
+    actions.CL_SHOW();
+    hooks.statusCarSpeed2({ speedVehicleCentreOfGravity: 0 });
+    assert.strictEqual(service.demo.current(), 'show');
+    hooks.statusCarSpeed2({ speedVehicleCentreOfGravity: 300 });
+    assert.strictEqual(service.demo.selected(), null, 'or as the car moves');
+    Date.now = now;
+    actions.CL_GLOW_ELECTRIC({ row: 0 });
+    await new Promise(resolve => setTimeout(resolve, 1200));
     // once in a while the hat's tail swings and a light climbs the stripes; both leave the badge as it was
     const real = Date.now;
     let skew = 0;

@@ -8,7 +8,7 @@ const { fill } = require('./kit/indicators');
  * follow the badge's height h. Snow keeps off the letters and the hat, and drives past faster the faster the car goes;
  * the string of lights sways in the same wind, and some snow blows off the letters when the car sets off.
  *
- *   frame(ms, { signal, kmh, red }) -> { canvas, areas }
+ *   frame(ms, { signal, kmh, light, tint }) -> { canvas, areas }
  * canvas is the same one every time; areas are the parts of it that have changed (null: all of it), so only those are
  * sent to the display. At most AREAS, as the renderer's client sends the whole picture for more.
  */
@@ -65,15 +65,16 @@ function gather(areas, most, split) {
 }
 
 class Decor {
-    /** hat: { left, right }, the hat's sides from the badge's left edge, or null; edge: topEdge() for the snow that blows off */
-    constructor(width, h, { snow, lights, hat, edge = [], random = Math.random }) {
+    /** hat: { left, right }, the hat's sides from the badge's left edge, or null; edge: topEdge() for the snow that blows off;
+     * flakes: how many */
+    constructor(width, h, { snow, lights, hat, edge = [], flakes = FLAKES, random = Math.random }) {
         const box = decorBox(width, h);
         Object.assign(this, { width, h, hat, box, random, sprites: new Map(), last: null, wind: 0, drawn: [], shown: [], flicker: null });
         this.edge = snow ? edge.filter(([x]) => !hat || x < hat.left || x > hat.right) : [];
         Object.assign(this, { specks: [], left: 0, parked: null, swaying: false, stringAt: -Infinity });
         this.canvas = new Canvas(box.w, box.h);
         this.base = new Canvas(box.w, box.h);       // the string with its lights, without the snow
-        this.flakes = Array.from({ length: snow ? FLAKES : 0 }, (_, i) => ({ x: fraction(i * 0.5698403 + 0.3), y: fraction(i * 0.7548777 + 0.2),
+        this.flakes = Array.from({ length: snow ? flakes : 0 }, (_, i) => ({ x: fraction(i * 0.5698403 + 0.3), y: fraction(i * 0.7548777 + 0.2),
             pace: 0.7 + 0.6 * fraction(i * 0.381966), sway: fraction(i * 0.618034), r: Math.max(0.7, h * (0.018 + 0.024 * fraction(i * 0.381966))) }));
         this.colors = lights ? COLORS[lights] || COLORS.mixed : null;
         this.count = 0;
@@ -182,16 +183,18 @@ class Decor {
         }
     }
 
-    /** Draws a flake; its area, or null when it is behind the letters or the hat. warmth: how much red light falls on it. */
-    flake({ x: fx, y: fy, sway, r }, ms, red) {
+    /** Draws a flake; its area, or null when it is behind the letters or the hat. light: how strong the badge's glow is, tint(u) its colour. */
+    flake({ x: fx, y: fy, sway, r }, ms, light, tint) {
         const { h, width, box, wind, canvas } = this, across = width + 2 * SIDE * h;
         const x = fx * across - SIDE * h + Math.sin(ms / 1270 + 2 * Math.PI * sway) * h * 0.07 * (1 - wind), y = (fy * DEEP - ABOVE) * h, halo = r * 1.9 + 1;
         if (this.hat && x > this.hat.left - halo && x < this.hat.right + halo && y < 0.15 * h && y > -h) return null;
         const over = x > -halo && x < width + halo, clear = over ? Math.max(-halo - y, y - h - halo) / (0.12 * h) : 1;
         const shown = Math.max(0, Math.min(1, clear)) * Math.min(1, fy / 0.15, (1 - fy) / 0.25, fx / 0.06, (1 - fx) / 0.06);
         if (shown <= 0.01) return null;
-        const near = red ? red * Math.max(0, 1 - Math.hypot(Math.max(0, -x, x - width), Math.max(0, -y, y - h)) / (0.75 * h)) : 0;
-        const body = [240, Math.round(246 - 150 * near), Math.round(255 - 165 * near)], glow = [Math.round(215 + 30 * near), Math.round(230 - 170 * near), Math.round(255 - 190 * near)];
+        const near = light ? light * Math.max(0, 1 - Math.hypot(Math.max(0, -x, x - width), Math.max(0, -y, y - h)) / (0.75 * h)) : 0;
+        const color = near ? tint(Math.max(0, Math.min(1, x / width))) : null;
+        const lit = (own, white) => color ? own.map((value, index) => Math.round(value + (color[index] * (1 - white) + 255 * white - value) * near)) : own;
+        const body = lit([240, 246, 255], 0.28), glow = lit([215, 230, 255], 0.1);
         const cx = x - box.x, cy = y - box.y;
         canvas.circle(cx, cy, r * 1.9, glow.concat(Math.round(38 * shown)));
         const side = WIND * Math.pow(wind, 0.8), down = FALL + 0.12 * wind, speed = Math.hypot(side, down), length = 0.16 * h * wind;
@@ -235,8 +238,9 @@ class Decor {
         return this.around(px, py, halo, halo, halo, halo);
     }
 
-    /** kmh: null when it is not known. signal: { direction: 'left' | 'right' | 'both', phase }, the car indicating: that side's lights blink with it. */
-    frame(ms, { signal = null, kmh = 0, red = 0 } = {}) {
+    /** kmh: null when it is not known. signal: { direction: 'left' | 'right' | 'both', phase }, the car indicating: that side's lights blink with it.
+     * light, tint(u): the badge's glow, 0 to 1, and its colour along the badge. */
+    frame(ms, { signal = null, kmh = 0, light = 0, tint = null } = {}) {
         const first = this.last === null, dt = first ? 0 : Math.max(0, Math.min(0.5, (ms - this.last) / 1000)), changed = [];
         this.last = ms;
         this.wind += (Math.min(1, Math.max(0, kmh) / FAST_KMH) - this.wind) * Math.min(1, dt / GUST_S);
@@ -251,7 +255,7 @@ class Decor {
         for (const flake of this.flakes) {
             flake.y = fraction(flake.y + dt * (FALL + 0.12 * this.wind) * flake.pace / DEEP);
             flake.x = fraction(flake.x - dt * WIND * Math.pow(this.wind, 0.8) * flake.pace / across + 1);
-            const area = this.flake(flake, ms, red);
+            const area = this.flake(flake, ms, light, tint);
             if (area) this.drawn.push(area);
         }
         if (this.specks.length) {
