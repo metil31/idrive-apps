@@ -7,11 +7,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const Module = require('module'), loadModule = Module._load;
-const catalog = { interfaces: { 'de.bmw.infotainment.navigation.guiding.GuidanceEventList': { instances: ['Main_Instance'], fields: ['lists'], events: [] } }, names: ['navigation.guiding.LaneGuidance'] };
 let entry;
 Module._load = function (request, parent, isMain) {
     if (request === './kit/mgu') return { run: app => { entry = app; } };
-    if (request === './kit/discovered.json') return catalog;
     return loadModule.call(this, request.startsWith('./kit/') ? path.join(__dirname, '../runtime', request.slice(6)) : request, parent, isMain);
 };
 const { Recorder, redact, distanceIn } = require('../../apps/nav_probe/recorder');
@@ -35,12 +33,20 @@ async function page() {
     const log = { info: line => fs.appendFileSync(file, new Date().toISOString() + ' INFO ' + line + '\n'), warn() {} };
     const app = new EventEmitter(), hooks = {}, shown = {}, images = [], clicks = {};
     let visible;
-    const signals = { watch: async (iface, instance, handlers) => { Object.assign(hooks, handlers); return { shutdown() {} }; } };
+    const asked = [];
+    const reply = { GuidanceEventListError: 'NO_ERROR', viewContent: [{ eventsInView: [{ intersection: { direction: 'RIGHT', formattedDistance: { distance: '300', unit: 'METER' },
+        description: { elements: [{ text: 'Strada Exemplului' }] } } }] }] };
+    const signals = { watch: async (iface, instance, handlers) => { Object.assign(hooks, handlers); return { shutdown() {} }; },
+        proxy: async iface => iface, call: async (proxy, method) => { asked.push(proxy.split('.').pop() + '.' + method); return reply; } };
     const service = entry.background({ app, signals, log });
     await new Promise(setImmediate);
     hooks.projectedGuidanceActive({ projectedGuidanceActive: true });
     hooks.projectedGuidanceMetadataAvailable(true);
-    hooks.lists([event]);
+    await service.ask();
+    assert.deepStrictEqual(asked, ['GuidanceEventList.queryContent'], 'the only method used is the question');
+    assert.ok(!/Exemplului/.test(fs.readFileSync(file, 'utf8')) && /RIGHT/.test(fs.readFileSync(file, 'utf8')));
+    hooks.projectedGuidanceActive(false); await service.ask(); assert.strictEqual(asked.length, 1, 'not asked without a route');
+    hooks.projectedGuidanceActive(true);
     let open = 'MAIN';
     const ui = { isVisible: name => name === open, text: (id, value) => { shown[id] = value; }, onClick: (id, fn) => { clicks[id] = fn; }, onVisible: fn => { visible = fn; },
         open: name => { open = name; visible(name, true); }, image: (id, canvas) => images.push(canvas), enabled() {}, selected() {}, comp: () => null };

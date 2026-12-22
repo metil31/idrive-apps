@@ -1,2 +1,3 @@
 Navigation data test. qrlog.js, qr.js and qrdict.js follow the QR log of idrive7-apps
-(https://github.com/cauliflowermossgrape/idrive7-apps, MIT). It reads BMW's guidance services and writes nothing to them.
+(https://github.com/cauliflowermossgrape/idrive7-apps, MIT), and so does the question for the list of turns.
+It reads BMW's guidance services and changes nothing in them.

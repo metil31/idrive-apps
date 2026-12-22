@@ -2,18 +2,26 @@
   "id": "nav_probe",
   "title": "Nav Data Test",
   "description": "Temporary test: shows whether the phone's navigation app sends turns to the car. Reads only.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
   "loggingId": "NVPB",
   "mguHmi": ["ID7"],
   "autostart": true,
-  "discover": {
-    "watch": ["\\.navigation\\.[a-z0-9]+\\.(GuidanceEventList|ProjectedModeGuiding|Guidance)$"],
-    "list": ["\\.navigation\\..*([Gg]uid|[Ll]ane|[Mm]aneu|[Rr]oute|Sign|Speed)"]
-  },
   "signals": {
+    "de.bmw.infotainment.navigation.guiding.Guidance": {
+      "_instances": "Main_Instance", "_optional": "route state and lanes",
+      "guidanceState": "rs", "guidingProvider": "rs", "currentLaneGuiding": "rs"
+    },
+    "de.bmw.infotainment.navigation.guiding.GuidanceEventList": {
+      "_instances": "Main_Instance", "_optional": "the list of turns, read by asking for it",
+      "_methods": ["queryContent"]
+    },
+    "de.bmw.infotainment.navigation.projectedmodeguiding.ProjectedModeGuiding": {
+      "_instances": "Main_Instance", "_optional": "the phone's lanes and arrival",
+      "currentLaneGuiding": "rs", "waypoints": "rs"
+    },
     "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
       "_instances": "CarPlayManagerInst1",
       "_optional": "CarPlay guidance state",

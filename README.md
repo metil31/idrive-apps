@@ -20,7 +20,7 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 | **Cluster Logo** | 0.1.9 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones and an optional Christmas hat |
 | **Drive Temps** | 0.1.6 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
-| **Nav Data Test** | 0.1.0 | Temporary: shows whether the phone's navigation app sends turns to the car. Reads only |
+| **Nav Data Test** | 0.2.0 | Temporary: shows whether the phone's navigation app sends turns to the car. Reads only |
 | **Waze CarPlay Reader** | 0.3.4 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
 
 ## Driving modes
@@ -91,7 +91,7 @@ Readings are blue with a warm-up bar and leave once warm. A reading comes back i
 
 ## Nav Data Test
 
-A temporary app for one drive. At build time it finds BMW's guidance services in the car's own interface catalog and asks for read access to them (no methods, no writes). It logs how their data is laid out, with road names replaced by their length and positions left out, and shows the log as QR codes. Remove it afterwards.
+A temporary app for one drive. It reads BMW's guidance services and, while a route runs, asks one of them for the list of turns ahead (`queryContent`); it changes nothing. It logs how their data is laid out, with road names replaced by their length and positions left out, and shows the log as QR codes. Remove it afterwards.
 
 ## Seat Comfort
 

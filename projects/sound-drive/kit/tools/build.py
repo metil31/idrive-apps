@@ -411,51 +411,6 @@ def manifest_for(spec):
 UNIT_CATALOG = os.environ.get('MGU_SOMEIP_CATALOG', '/etc/oap/someip/someip-interfaces.json')
 
 
-def discover(manifest, spec, catalog=None):
-    """app.json "discover": {"watch": [regex], "list": [regex]}. Adds to manifest (in place) every interface of this unit's
-    catalog whose name matches "watch", with exactly the fields (read, notify) and broadcasts the catalog gives it, so
-    BMW's generator has nothing to refuse. Returns what it added and the names that match "list", for
-    kit/discovered.json; None when app.json asks for nothing, empty without a catalog."""
-    asked = spec.get('discover')
-    if not asked:
-        return None
-    out = {'interfaces': {}, 'names': []}
-    try:
-        with open(catalog or UNIT_CATALOG, encoding='utf-8') as f:
-            db = json.load(f)
-        have, ids = db['interfaces'], db.get('instanceIDs') or {}
-    except (OSError, ValueError, KeyError, TypeError):
-        return out
-
-    def names(x):
-        return sorted(x if isinstance(x, dict) else [e['name'] for e in (x or []) if isinstance(e, dict) and e.get('name')])
-
-    for iface in sorted(have):
-        if any(re.search(p, iface) for p in asked.get('list', [])):
-            out['names'].append(iface.replace('de.bmw.infotainment.', ''))
-        unit = have[iface]
-        if not isinstance(unit, dict) or iface in manifest['proxies'] or not any(re.search(p, iface) for p in asked.get('watch', [])):
-            continue
-        fields = unit.get('fields') if isinstance(unit.get('fields'), dict) else {}
-        attrs = {}
-        for n, f in fields.items():
-            mode = ('r' if isinstance(f, dict) and 'getter' in f else '') + ('s' if isinstance(f, dict) and 'notifier' in f else '')
-            if 's' in mode:
-                attrs[n] = mode
-        events = names(unit.get('events'))
-        instances = sorted(ids[iface]) if isinstance(ids.get(iface), dict) else []
-        if not instances or not (attrs or events):
-            continue
-        entry = {'instances': instances}
-        if attrs:
-            entry['attributes'] = attrs
-        if events:
-            entry['broadcasts'] = events
-        manifest['proxies'][iface] = entry
-        out['interfaces'][iface] = {'instances': instances, 'fields': sorted(attrs), 'events': events}
-    return out
-
-
 def fit_to_unit(manifest, spec, catalog=None):
     """Takes out of manifest (in place) what this unit's interface catalog lacks, so BMW's installer accepts the app:
     BMW's generator refuses the whole app for one field, method, broadcast or instance its firmware's version of an
@@ -659,10 +614,6 @@ def build(app_id, language=None, preview_only=False):
     missing = fit_to_unit(manifest, spec)
     for what, loses in missing.items():
         print('  this unit has no %s - built without it: %s' % (what, loses))
-    found = discover(manifest, spec)
-    if found is not None:
-        json.dump(found, open(os.path.join(src, 'javascript', 'kit', 'discovered.json'), 'w', encoding='utf-8', newline='\n'))
-        print('  guidance interfaces found: %s' % (', '.join(found['interfaces']) or 'none'))
     xml, uidesc, strings, state_ids = build_ui(spec, language)
     unicode_resources(uidesc, strings, language)
     descriptions = [('ID7', xml, uidesc)]

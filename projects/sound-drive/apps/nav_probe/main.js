@@ -2,8 +2,7 @@
 
 /**
  * Navigation data test: which guidance the phone's navigation app gives the car. It only reads. It listens to BMW's own
- * guidance services, the ones the build found in this car's interface catalog (kit/discovered.json), and to CarPlay's
- * route state, and keeps how the data is laid out in its log, shown as QR codes. Meant to be removed after one drive.
+ * guidance services and CarPlay's route state, asks for the list of turns while a route runs, and keeps how the data is laid out in its log, shown as QR codes. Meant to be removed after one drive.
  */
 const path = require('path');
 const mgu = require('./kit/mgu');
@@ -12,41 +11,68 @@ const { menuLanguage } = require('./kit/menu-language');
 const { Recorder } = require('./recorder');
 const Q = require('./qrlog'), qr = require('./qr');
 
-const CARPLAY = 'de.bmw.infotainment.a4a.carplay.CarPlayManager';
+const NAV = 'de.bmw.infotainment.navigation.';
+const EVENTS = NAV + 'guiding.GuidanceEventList';
+const SOURCES = [
+    ['Guidance', NAV + 'guiding.Guidance', 'Main_Instance', ['guidanceState', 'guidingProvider', 'currentLaneGuiding']],
+    ['ProjectedModeGuiding', NAV + 'projectedmodeguiding.ProjectedModeGuiding', 'Main_Instance', ['currentLaneGuiding', 'waypoints']],
+    ['CarPlayManager', 'de.bmw.infotainment.a4a.carplay.CarPlayManager', 'CarPlayManagerInst1', ['projectedGuidanceActive', 'projectedGuidanceMetadataAvailable']],
+];
+const ASK_MS = 2000, RETRY_MS = 30000;
 const APP_ID = 'nav_probe';
+// The turns ahead, from the car's position on. A question to the service, it changes nothing. The request is the one
+// Redline (cauliflowermossgrape/idrive7-apps, MIT) showed to work with CarPlay on a G21.
+const QUERY = { viewConfigs: [{
+    viewport: { startPoint: { anchorPoint: { standardReferencePoint: 'CCP' }, offsets: [] }, maxElementCount: 3, endPoints: [],
+        includedTypes: ['INCLUDE_ACTIVE_MANEUVERS', 'INCLUDE_LANE_GUIDINGS', 'INCLUDE_ALONG_MAIN_ROAD', 'INCLUDE_DESTINATIONS'] },
+    options: [], minimumUpdateIntervalMs: 1000, segmentItemRasterLength: 100,
+}] };
 
-function found() { try { return require('./kit/discovered.json'); } catch (error) { return { interfaces: {}, names: [] }; } }
+function plain(field, value) {
+    if (value && typeof value === 'object') return field in value ? value[field] : value.value;
+    return value;
+}
 
 function background(ctx) {
     const { app, signals, log } = ctx;
-    const recorder = new Recorder(log), catalog = found(), flags = {}, errors = [], watches = [];
-    let stopped = false;
-    const watch = (iface, instance, fields, handler) => {
+    const recorder = new Recorder(log), flags = {}, errors = [], watches = [];
+    let stopped = false, proxy = null, asking = false, notBefore = 0;
+    for (const [short, iface, instance, fields] of SOURCES) {
         const handlers = {};
-        fields.forEach(field => { handlers[field] = value => { if (!stopped) handler(field, value); }; });
+        fields.forEach(field => { handlers[field] = value => {
+            if (stopped) return;
+            flags[field] = plain(field, value);
+            recorder.value(short + '.' + field, value);
+        }; });
         const attempt = left => signals.watch(iface, instance, handlers, log).then(sub => {
-            if (stopped) { sub.shutdown(); return; }
-            if (sub.error && left > 0) { setTimeout(() => { if (!stopped) attempt(left - 1); }, 8000); return; }
-            if (sub.error) { errors.push(iface.split('.').pop()); recorder.line('error ' + iface + ': ' + sub.error); return; }
-            watches.push(sub);
-        }).catch(error => { errors.push(iface.split('.').pop()); recorder.line('error ' + iface + ': ' + error); });
-        return attempt(3);
-    };
-    recorder.line('interfaces near guidance: ' + (catalog.names || []).join(' '));
-    Object.keys(catalog.interfaces || {}).forEach(iface => {
-        const { instances, fields, events, types } = catalog.interfaces[iface], short = iface.split('.').pop();
-        recorder.line(short + ' instances ' + instances.join(',') + ' fields ' + fields.join(',') + ' events ' + events.join(','));
-        if (types) recorder.line(short + ' types ' + types);
-        const instance = instances.includes('Main_Instance') ? 'Main_Instance' : instances[0];
-        if (instance) watch(iface, instance, fields.concat(events), (field, value) => recorder.value(short + '.' + field, value));
+            if (stopped) sub.shutdown();
+            else if (!sub.error) watches.push(sub);
+            else if (left > 0) setTimeout(() => { if (!stopped) attempt(left - 1); }, 8000);
+            else { errors.push(short); recorder.line('error ' + short + ': ' + sub.error); }
+        }).catch(error => { errors.push(short); recorder.line('error ' + short + ': ' + error); });
+        attempt(3);
+    }
+    const guiding = () => flags.projectedGuidanceActive === true || ![undefined, null, 0, 'NONE'].includes(flags.guidingProvider);
+    async function ask() {
+        if (stopped || asking || !guiding() || Date.now() < notBefore) return;
+        asking = true;
+        try {
+            if (!proxy) proxy = await signals.proxy(EVENTS, 'Main_Instance');
+            const reply = await signals.call(proxy, 'queryContent', QUERY, 1500);
+            if (!stopped) recorder.value('GuidanceEventList.queryContent', reply);
+        } catch (error) {
+            recorder.value('GuidanceEventList.error', String(error).slice(0, 160).toUpperCase().replace(/[^A-Z0-9_]+/g, '_').slice(0, 40));
+            notBefore = Date.now() + RETRY_MS;
+        } finally { asking = false; }
+    }
+    const timer = setInterval(ask, ASK_MS);
+    app.on('shutdown', () => {
+        stopped = true;
+        clearInterval(timer);
+        watches.forEach(sub => sub.shutdown());
+        if (proxy && proxy.shutdown) proxy.shutdown();
     });
-    watch(CARPLAY, 'CarPlayManagerInst1', ['projectedGuidanceActive', 'projectedGuidanceMetadataAvailable'], (field, value) => {
-        const inner = value && typeof value === 'object' ? (field in value ? value[field] : value.value) : value;
-        flags[field] = inner === true || inner === 1 || inner === 'true';
-        recorder.value('CarPlayManager.' + field, value);
-    });
-    app.on('shutdown', () => { stopped = true; watches.forEach(sub => sub.shutdown()); });
-    return { recorder, flags, errors, interfaces: Object.keys(catalog.interfaces || {}) };
+    return { recorder, flags, errors, guiding, ask, sources: SOURCES.length };
 }
 
 function start(ctx) {
@@ -58,13 +84,13 @@ function start(ctx) {
     function render() {
         if (!ui.isVisible('MAIN') || !service) return;
         if (language.render()) shown.clear();
-        const { recorder, flags, errors, interfaces } = service;
+        const { recorder, flags, errors, sources } = service;
         const list = Array.from(recorder.fields).filter(([name]) => !/^CarPlayManager/.test(name));
         const messages = list.reduce((sum, [, field]) => sum + field.count, 0);
-        const turns = list.filter(([name, field]) => /EventList/i.test(name) && field.distance);
+        const turns = list.filter(([name, field]) => /queryContent/.test(name) && field.distance);
         show('NP_ACTIVE', t('Phone route active: ', 'Traseu activ pe telefon: ') + yes(flags.projectedGuidanceActive));
         show('NP_META', t('The app sends directions: ', 'Aplicatia trimite indicatii: ') + yes(flags.projectedGuidanceMetadataAvailable));
-        show('NP_FOUND', t('Guidance services in this car: ', 'Servicii de ghidaj in masina: ') + interfaces.length +
+        show('NP_FOUND', t('Guidance services answering: ', 'Servicii de ghidaj care raspund: ') + (sources - errors.length) + '/' + sources +
             (errors.length ? t(', failed: ', ', cu eroare: ') + errors.join(', ') : ''));
         show('NP_COUNT', t('Messages received: ', 'Mesaje primite: ') + messages);
         show('NP_TURN', t('Next turn: ', 'Urmatorul viraj: ') + (turns.length ? turns[turns.length - 1][1].distance : '—'));
