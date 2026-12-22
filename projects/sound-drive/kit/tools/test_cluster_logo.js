@@ -146,6 +146,30 @@ for (let step = 0; step < 240; step++) {
 assert.ok(sent / 239 < mirror.length * 0.35, 'only a part of it is sent: ' + Math.round(sent / 239) + ' of ' + mirror.length);
 assert.strictEqual(shifts[30], shifts[0], 'it falls straight down standing still');
 assert.ok(shifts[100] !== shifts[99] && scene.wind < 0.3, 'and drives by on the move');
+// the string sways in the wind, sent whole only then, and hangs as before once it is over
+const wired = new Decor(200, 40, { snow: false, lights: 'mixed', hat: null, random: () => 0.5 }), at = (ms, kmh) => wired.frame(ms, { kmh });
+const rest = Buffer.from(at(0, 0).canvas.d);
+let swayed = 0;
+for (let ms = 100; ms <= 8000; ms += 100) { const { areas } = at(ms, 120); if (areas.some(area => area.w > 200)) swayed++; }
+assert.ok(swayed > 25 && swayed < 45 && !rest.equals(Buffer.from(wired.canvas.d.buffer)), 'about five times a second: ' + swayed);
+for (let ms = 8100; ms <= 16000; ms += 100) at(ms, 0);
+assert.ok(rest.equals(Buffer.from(wired.canvas.d.buffer)), 'the string hangs still again');
+// snow blows off the letters on setting off, after a real stop only
+const { topEdge } = require(path.join(appDir, 'decor'));
+const plate = { w: 200, h: 40, d: Buffer.alloc(200 * 40 * 4, 255) }, edge = topEdge(plate);
+assert.ok(edge.length === 198 && edge.every(([, y]) => y === 0));
+const parked = new Decor(200, 40, { snow: true, lights: '', hat: { left: 40, right: 100 }, edge });
+for (let ms = 0; ms < 5000; ms += 100) parked.frame(ms, { kmh: 0 });
+parked.frame(5000, { kmh: 10 });
+assert.strictEqual(parked.specks.length, 0, 'not in a queue');
+for (let ms = 5100; ms < 16000; ms += 100) parked.frame(ms, { kmh: 0 });
+let flying = 0;
+for (let ms = 16000; ms < 19000; ms += 100) { const { canvas } = parked.frame(ms, { kmh: 20 }); flying = Math.max(flying, parked.specks.length); assert.strictEqual(ink(canvas, 0, 2, 200, 38) + ink(canvas, 44, -30, 96, 0), 0); }
+assert.ok(flying > 20 && parked.specks.length === 0, 'and it ends');
+// the streaks are longer the faster the car goes
+const { drawStreaks, streakBox } = require(path.join(appDir, 'boost'));
+const reach = pace => { const c = drawStreaks(40, 0.3, 1, pace); for (let x = 0; x < c.w; x++) for (let y = 0; y < c.h; y++) if (c.d[(y * c.w + x) * 4 + 3] > 40) return -streakBox(40).x - x; return 0; };
+assert.ok(reach(0) < 40 && reach(0.5) > reach(0) + 15 && reach(1) > reach(0.5) + 15, [0, 0.5, 1].map(reach).join());
 // one lamp flickers now and then
 const calm = new Decor(200, 40, { snow: false, lights: 'warm', hat: null, random: () => 0.5 });
 let gaps = 0;
@@ -199,11 +223,16 @@ async function main() {
         set: (key, value) => { values.set(key, value); listeners.forEach(fn => fn(key, value)); },
         onChange: fn => listeners.push(fn),
     };
-    const hooks = {};
+    const hooks = {}, listening = {};
     const signals = {
         watch: async (iface, instance, fields) => {
-            Object.assign(hooks, fields);
-            return { shutdown: async () => {} };
+            // several parts of the app may listen to one signal
+            for (const [name, handler] of Object.entries(fields)) {
+                const heard = listening[name] || (listening[name] = new Set());
+                heard.add(handler);
+                hooks[name] = value => [...heard].forEach(fn => fn(value));
+            }
+            return { shutdown: async () => { for (const [name, handler] of Object.entries(fields)) listening[name].delete(handler); } };
         },
     };
     const service = implementation.background({ app, settings, signals, spec });
@@ -369,6 +398,19 @@ async function main() {
     const swings = last.shine.slice();
     assert.ok(swings.length > 8 && swings.every(([area]) => area.h < 100 && area.w < 100), 'only the hat is drawn again: ' + swings.length);
     assert.ok(swings.some(([, bytes]) => !bytes.equals(swings[swings.length - 1][1])));
+    // driving: the tail leans and flutters a few times a second, and comes back to rest
+    last.shine.length = 0;
+    hooks.statusCarSpeed2({ speedVehicleCentreOfGravity: 100 / 0.015625 });
+    await new Promise(resolve => setTimeout(resolve, 4500));
+    const fluttering = last.shine.length;
+    assert.ok(fluttering > 6 && fluttering < 32, 'in the wind: ' + fluttering);
+    assert.ok(!last.shine[fluttering - 1][1].equals(swings[swings.length - 1][1]));
+    hooks.statusCarSpeed2({ speedVehicleCentreOfGravity: 0 });
+    await new Promise(resolve => setTimeout(resolve, 7500));
+    // its own swing may have come round meanwhile: that ends at rest too
+    const restful = () => last.shine[last.shine.length - 1][1].equals(swings[swings.length - 1][1]);
+    if (!restful()) await new Promise(resolve => setTimeout(resolve, 3000));
+    assert.ok(restful(), 'the tail hangs as before');
     last.shine.length = 0;
     skew += 240000;
     await new Promise(resolve => setTimeout(resolve, 3400));

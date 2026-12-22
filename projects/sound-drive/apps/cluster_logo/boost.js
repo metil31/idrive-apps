@@ -10,9 +10,9 @@ const { blurMask } = require('./blur');
 const GLOW = [238, 36, 44], GLOW_PAD = 0.6;
 const BREATH_MS = 2600, BREATH_LOW = 0.45;
 const COLORS = [[90, 170, 240], [68, 102, 200], [238, 67, 82]];
-const LINES = 9, LONGEST = 1.7, SLANT = 0.58;
+const LINES = 9, LONGEST = 3, SLANT = 0.58, FAST_KMH = 130;
 const LEAVE_MS = 900, IGNITE_MS = 1300;
-const RUN_MS = 1500, RUNS_PER_SECOND = 1.1;
+const RUN_MS = 1500;
 const fraction = value => value - Math.floor(value);
 
 /** badge: the letters at their size on screen; hat: hatFor() or null; snow: snowCap() or null. Drawn at half size. { x, y, w, h } from its corner. */
@@ -67,18 +67,23 @@ function streakBox(h) {
     return { x: -Math.ceil(LONGEST * h), y: 0, w: Math.ceil((LONGEST + SLANT) * h), h };
 }
 
-/** strength 0 to 1. */
-function drawStreaks(h, ms, strength) {
-    const box = streakBox(h), canvas = new Canvas(box.w, box.h), steps = 14, thick = Math.max(1.2, h * 0.04);
+/** 0 to 1: how fast the car goes, for the streaks. */
+const paceOf = kmh => Math.max(0, Math.min(1, kmh / FAST_KMH));
+/** How many times a second they run by. */
+const runsAt = pace => 0.45 + 2 * pace;
+
+/** Short and faint at a walk, long at speed. runs: how often they have run by so far; pace and strength 0 to 1. */
+function drawStreaks(h, runs, strength, pace) {
+    const box = streakBox(h), canvas = new Canvas(box.w, box.h), steps = 18, light = strength * (0.55 + 0.45 * pace), thick = Math.max(1.2, h * 0.04);
     for (let line = 0; line < LINES; line++) {
-        const run = fraction(line * 0.618034 + ms / 1000 * RUNS_PER_SECOND), y = h * (0.07 + 0.105 * line);
-        const right = (h - y) * SLANT - 0.1 * h - run * 0.4 * h - box.x, length = h * (0.6 + 0.8 * fraction(line * 0.37));
+        const run = fraction(line * 0.618034 + runs), y = h * (0.07 + 0.105 * line);
+        const right = (h - y) * SLANT - 0.1 * h - run * (0.25 + 0.55 * pace) * h - box.x, length = h * (0.22 + 1.45 * pace) * (0.6 + 0.8 * fraction(line * 0.37));
         for (let step = 0; step < steps; step++) {
-            const alpha = Math.round(255 * strength * Math.pow(1 - step / steps, 0.8) * (1 - 0.6 * run));
+            const alpha = Math.round(255 * light * Math.pow(1 - step / steps, 0.8) * (1 - 0.6 * run));
             if (alpha > 0) canvas.fillRect(right - length * (step + 1) / steps, y, length / steps, thick, COLORS[line % 3].concat(alpha));
         }
     }
     return canvas;
 }
 
-module.exports = { drawGlow, glowOnTheWay, LEAVE_MS, IGNITE_MS, breath, streakBox, drawStreaks, RUN_MS };
+module.exports = { drawGlow, glowOnTheWay, LEAVE_MS, IGNITE_MS, breath, streakBox, drawStreaks, paceOf, runsAt, RUN_MS };

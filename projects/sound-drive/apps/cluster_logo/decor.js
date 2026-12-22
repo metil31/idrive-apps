@@ -5,7 +5,8 @@ const { fill } = require('./kit/indicators');
 
 /**
  * decor.js - snow round the badge and a string of lights under it, in a picture of their own over the badge's. Sizes
- * follow the badge's height h. Snow keeps off the letters and the hat, and drives past faster the faster the car goes.
+ * follow the badge's height h. Snow keeps off the letters and the hat, and drives past faster the faster the car goes;
+ * the string of lights sways in the same wind, and some snow blows off the letters when the car sets off.
  *
  *   frame(ms, { signal, kmh, red }) -> { canvas, areas }
  * canvas is the same one every time; areas are the parts of it that have changed (null: all of it), so only those are
@@ -22,6 +23,8 @@ const FLAKES = 32, LEVELS = 12, AREAS = 14;
 const SIDE = 0.75, ABOVE = 1.05, BELOW = 1.7, DEEP = ABOVE + BELOW - 0.05;
 const FALL = 0.34, WIND = 1.5, FAST_KMH = 120, GUST_S = 1.2;    // heights of the badge a second
 const FLICKER = [[0, 100], [190, 340], [400, 440]], FLICKER_MS = 440, FLICKER_EVERY_MS = 60000;
+const STRING_STEP_MS = 190, SIGNAL_STEP_MS = 90, STILL = 0.04;  // the string in the wind: how often it is drawn, and when it hangs still
+const SPECKS = 40, SPECK_MS = 1250, SPECKS_MS = 2200, PARKED_MS = 10000;
 const SIGNAL = [255, 150, 30];
 const WIRE = '#38473f', SOCKET = '#2f3a34';
 const fraction = value => value - Math.floor(value);
@@ -29,6 +32,13 @@ const fraction = value => value - Math.floor(value);
 /** Where the decor's picture lies, from the badge's corner. */
 function decorBox(width, h) {
     return { x: -Math.ceil(SIDE * h), y: -Math.ceil(ABOVE * h), w: width + 2 * Math.ceil(SIDE * h), h: Math.ceil(ABOVE * h) + Math.ceil(BELOW * h) };
+}
+
+/** Where snow can blow off: the letters' upper edges near the badge's top, as [x, y]. */
+function topEdge({ w, h, d }) {
+    const out = [];
+    for (let x = 1; x < w - 1; x++) for (let y = 0; y < 0.22 * h; y++) if (d[(y * w + x) * 4 + 3] > 127) { out.push([x, y]); break; }
+    return out;
 }
 
 const areaOf = ({ w, h }) => w * h;
@@ -55,10 +65,12 @@ function gather(areas, most, split) {
 }
 
 class Decor {
-    /** hat: { left, right }, the hat's sides from the badge's left edge, or null */
-    constructor(width, h, { snow, lights, hat, random = Math.random }) {
+    /** hat: { left, right }, the hat's sides from the badge's left edge, or null; edge: topEdge() for the snow that blows off */
+    constructor(width, h, { snow, lights, hat, edge = [], random = Math.random }) {
         const box = decorBox(width, h);
         Object.assign(this, { width, h, hat, box, random, sprites: new Map(), last: null, wind: 0, drawn: [], shown: [], flicker: null });
+        this.edge = snow ? edge.filter(([x]) => !hat || x < hat.left || x > hat.right) : [];
+        Object.assign(this, { specks: [], left: 0, parked: null, swaying: false, stringAt: -Infinity });
         this.canvas = new Canvas(box.w, box.h);
         this.base = new Canvas(box.w, box.h);       // the string with its lights, without the snow
         this.flakes = Array.from({ length: snow ? FLAKES : 0 }, (_, i) => ({ x: fraction(i * 0.5698403 + 0.3), y: fraction(i * 0.7548777 + 0.2),
@@ -117,8 +129,39 @@ class Decor {
         return lamp === flicker.lamp && FLICKER.some(([from, to]) => ms - flicker.at >= from && ms - flicker.at < to);
     }
 
+    /** The string where the wind holds it: between two lamps' hooks it hangs out to the left and ripples. */
+    string(ms) {
+        const { h, box, base, step, wind } = this, points = [], hang = [];
+        const strip = this.around(0, h, 0.35 * h, this.width + 0.3 * h, 0, 0.62 * h);
+        for (let y = strip.y; y < strip.y + strip.h; y++) base.d.fill(0, (y * base.w + strip.x) * 4, (y * base.w + strip.x + strip.w) * 4);
+        for (let lamp = 0; lamp < this.count; lamp++) {
+            const aside = h * wind * (-0.13 + 0.05 * Math.sin(ms / 230 - lamp * 0.9)), up = h * wind * (0.04 * Math.sin(ms / 190 - lamp * 1.1) - 0.02);
+            hang.push([aside, up]);
+            for (let part = 0; part <= 12; part++) {
+                const u = part / 12, slack = 4 * u * (1 - u);
+                points.push([(lamp + u) * step + aside * slack - box.x, h * (1.05 + 0.13 * slack) + up * slack - box.y]);
+            }
+        }
+        base.polyline(points, Math.max(1, h * 0.022), WIRE);
+        this.hang = hang;
+        return strip;
+    }
+
     light(ms, signal, changed) {
         const { h, box } = this;
+        if (!this.count) return;
+        const swaying = this.wind > STILL;
+        if (swaying) {
+            if (ms - this.stringAt < (signal ? SIGNAL_STEP_MS : STRING_STEP_MS)) return;
+            this.stringAt = ms;
+            changed.push(this.string(ms));
+        } else if (this.swaying) {
+            const strip = this.around(0, h, 0.35 * h, this.width + 0.3 * h, 0, 0.62 * h);
+            this.copy(this.wire, this.base, strip);
+            changed.push(strip);
+        }
+        if (swaying || this.swaying) this.shown = [];
+        this.swaying = swaying;
         for (let lamp = 0; lamp < this.count; lamp++) {
             const mine = signal && (signal.direction === 'both' || signal.direction === 'left' === lamp < this.count / 2);
             const on = mine ? fill(signal.phase).light * Math.min(1, signal.phase / 90) :
@@ -127,7 +170,9 @@ class Decor {
             const color = mine ? SIGNAL : this.colors[lamp % this.colors.length], look = color + ':' + level;
             if (this.shown[lamp] === look) continue;
             this.shown[lamp] = look;
-            const sprite = this.lamp(color, level), x = Math.round((lamp + 0.5) * this.step - box.x - sprite.w / 2), y = Math.round(h * 1.265 - box.y - sprite.h / 2);
+            const [aside, up] = swaying ? this.hang[lamp] : [0, 0], sprite = this.lamp(color, level);
+            const x = Math.round((lamp + 0.5) * this.step + aside - box.x - sprite.w / 2), y = Math.round(h * 1.265 + up - box.y - sprite.h / 2);
+            if (swaying) { this.base.blit(sprite, x, y); continue; }
             const x0 = Math.max(0, x), y0 = Math.max(0, y);
             const area = { x: x0, y: y0, w: Math.min(box.w, x + sprite.w) - x0, h: Math.min(box.h, y + sprite.h) - y0 };
             // the glows of two lamps never meet: each has its own square of the string
@@ -163,16 +208,44 @@ class Decor {
         return this.around(x, y, halo, halo + length, halo + length, halo);
     }
 
-    /** signal: { direction: 'left' | 'right' | 'both', phase }, the car indicating: that side's lights blink with it. */
+    /** Snow blows off the letters when the car sets off after standing for a while. */
+    setOff(ms, kmh) {
+        if (kmh === null || !this.edge.length) return;
+        if (kmh < 1) { if (this.parked === null) this.parked = ms; return; }
+        if (kmh < 3) return;
+        if (this.parked !== null && ms - this.parked >= PARKED_MS) {
+            const { h, random } = this;
+            this.left = ms;
+            this.specks = Array.from({ length: SPECKS }, () => {
+                const [x, y] = this.edge[Math.floor(random() * this.edge.length)];
+                return { x, y: y - 0.03 * h, at: 900 * random(), side: 0.9 + 0.8 * random(), up: 0.2 + 0.25 * random(), r: Math.max(0.7, h * (0.015 + 0.017 * random())) };
+            });
+        }
+        this.parked = null;
+    }
+
+    speck({ x, y, at, side, up, r }, ms) {
+        const { h, box, canvas, hat } = this, part = (ms - this.left - at) / SPECK_MS;
+        if (part <= 0 || part >= 1) return null;
+        const px = x - side * h * part * part, py = y - up * h * Math.sin(Math.min(1, part * 1.2) * Math.PI / 2), halo = r * 1.9 + 1;
+        if (hat && px > hat.left - halo && px < hat.right + halo) return null;
+        const shown = Math.min(1, part / 0.08) * Math.pow(1 - part, 0.8);
+        canvas.circle(px - box.x, py - box.y, r * 1.9, [215, 230, 255, Math.round(45 * shown)]);
+        canvas.circle(px - box.x, py - box.y, r, [246, 250, 255, Math.round(235 * shown)]);
+        return this.around(px, py, halo, halo, halo, halo);
+    }
+
+    /** kmh: null when it is not known. signal: { direction: 'left' | 'right' | 'both', phase }, the car indicating: that side's lights blink with it. */
     frame(ms, { signal = null, kmh = 0, red = 0 } = {}) {
         const first = this.last === null, dt = first ? 0 : Math.max(0, Math.min(0.5, (ms - this.last) / 1000)), changed = [];
         this.last = ms;
+        this.wind += (Math.min(1, Math.max(0, kmh) / FAST_KMH) - this.wind) * Math.min(1, dt / GUST_S);
+        if (this.wind < 0.004) this.wind = 0;
+        this.setOff(ms, kmh);
         this.light(ms, signal, changed);
         if (first) this.canvas.d.set(this.base.d);
         else this.drawn.concat(changed).forEach(area => this.copy(this.base, this.canvas, area));
         changed.push(...this.drawn);
-        this.wind += (Math.min(1, Math.max(0, kmh) / FAST_KMH) - this.wind) * Math.min(1, dt / GUST_S);
-        if (this.wind < 0.004) this.wind = 0;
         const across = this.width / this.h + 2 * SIDE;
         this.drawn = [];
         for (const flake of this.flakes) {
@@ -180,6 +253,10 @@ class Decor {
             flake.x = fraction(flake.x - dt * WIND * Math.pow(this.wind, 0.8) * flake.pace / across + 1);
             const area = this.flake(flake, ms, red);
             if (area) this.drawn.push(area);
+        }
+        if (this.specks.length) {
+            this.specks.forEach(speck => { const area = this.speck(speck, ms); if (area) this.drawn.push(area); });
+            if (ms - this.left > SPECKS_MS) this.specks = [];
         }
         return { canvas: this.canvas, areas: first ? null : gather(changed.concat(this.drawn), AREAS, (ABOVE + 0.5) * this.h) };
     }
@@ -197,4 +274,4 @@ function pack(canvas, areas) {
     return out;
 }
 
-module.exports = { Decor, decorBox, pack, LIGHTS: Object.keys(COLORS) };
+module.exports = { Decor, decorBox, topEdge, pack, LIGHTS: Object.keys(COLORS) };

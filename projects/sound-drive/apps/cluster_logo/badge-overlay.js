@@ -4,6 +4,8 @@ const { Canvas } = require('./kit/canvas');
 const { blurMask } = require('./blur');
 const { drawHat, WIDTH, HEIGHT, REST } = require('./hat');
 
+const MARGIN = 7;               // room round the hat for its shadow
+
 // Downsample the master texture by covered area, weighting RGB by opacity.
 function downsample(master, width, height) {
     const canvas = new Canvas(width, height);
@@ -59,8 +61,18 @@ function hatFor(art, height, sway = 0) {
         x: Math.round((art.hatX - REST[0]) * unit), y: Math.round((1 - REST[1]) * unit) };
 }
 
+/** The hat with its shadow on what lies under it: the picture of the area it moves in. */
+function wearHat({ area, d }, hat) {
+    const canvas = new Canvas(area.w, area.h), shadow = new Canvas(area.w, area.h);
+    canvas.d.set(d);
+    shadow.blit(hat.image, MARGIN + 1, MARGIN + 2);
+    blendMask(canvas, shadow, 1.7, [0, 0, 5, 212]);
+    canvas.blit(hat.image, MARGIN, MARGIN);
+    return canvas;
+}
+
 /** hat (hatFor) and snow (snowCap), both optional, are drawn in the margin above: the badge keeps its place and size.
- * The picture's `bare` is what lies under the hat, for the hat to move over: { area, d }. */
+ * The picture's `bare` is what lies under the hat and its shadow, for wearHat to draw the hat on: { area, d }. */
 function drawOverlay(master, width, height, hat, badge = downsample(master, width, height), snow = null) {
     const pad = overlayPadding(height);
     const canvas = new Canvas(width + 2 * pad, height + 2 * pad);
@@ -84,20 +96,20 @@ function drawOverlay(master, width, height, hat, badge = downsample(master, widt
         const to = ((pad + y + 2) * outline.w + pad + 1) * 4;
         outline.d.set(badge.d.subarray(from, from + width * 4), to);
     }
-    if (hat) outline.blit(hat.image, pad + hat.x + 1, pad + hat.y + 2);
     blendMask(canvas, outline, 1.7, [0, 0, 5, 212]);
     canvas.blit(badge, pad, pad);
     if (snow) canvas.blit(snow.image, pad, pad + snow.y);
     if (hat) {
-        const area = { x: pad + hat.x, y: pad + hat.y - 2, w: hat.image.w + 4, h: hat.image.h + 2 }, d = new Uint8Array(area.w * area.h * 4);
+        const area = { x: pad + hat.x - MARGIN, y: pad + hat.y - MARGIN, w: hat.image.w + 2 * MARGIN, h: hat.image.h + 2 * MARGIN }, d = new Uint8Array(area.w * area.h * 4);
         for (let row = 0; row < area.h; row++) {
             const from = ((area.y + row) * canvas.w + area.x) * 4;
             d.set(canvas.d.subarray(from, from + area.w * 4), row * area.w * 4);
         }
         canvas.bare = { area, d };
+        const worn = wearHat(canvas.bare, hat);
+        for (let row = 0; row < area.h; row++) canvas.d.set(worn.d.subarray(row * area.w * 4, (row + 1) * area.w * 4), ((area.y + row) * canvas.w + area.x) * 4);
     }
-    if (hat) canvas.blit(hat.image, pad + hat.x, pad + hat.y);
     return canvas;
 }
 
-module.exports = { drawOverlay, hatFor, overlayPadding, downsample };
+module.exports = { drawOverlay, wearHat, hatFor, overlayPadding, downsample };
