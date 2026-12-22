@@ -20,6 +20,7 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 | **Cluster Logo** | 0.1.9 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones and an optional Christmas hat |
 | **Drive Temps** | 0.1.6 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
+| **Nav Data Test** | 0.1.0 | Temporary: shows whether the phone's navigation app sends turns to the car. Reads only |
 | **Waze CarPlay Reader** | 0.3.4 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
 
 ## Driving modes
@@ -33,10 +34,6 @@ Cluster Logo, Drive Temps, Metil's HUD Apps, Speed Limit Romania and Waze ETA iO
 Settings saved before driving-mode layouts existed became the XtraBoost layout, and Comfort starts as Same as XtraBoost.
 
 On the HUD, these apps draw in the renderer's top layer class, so a theme that brings its own HUD in one driving mode does not cover them. They never use an exclusive layer or take the HUD from another app. If an item is still hidden, **Metil's HUD Apps** reports the reason in its HUD renderer row.
-
-## Drive Temps
-
-Readings are blue with a warm-up bar and leave once warm. A reading comes back in red, with a short pulse, at 140 °C engine oil, 115 °C coolant or 120 °C gearbox oil, and leaves again 5 °C lower. The limits are adjustable estimates: no published values were found for this car, so they sit below the protection limits BMW documents for other models ([N54 engine](https://mbworld.org/forums/attachments/w211-amg/120980d1199122986-bmw-unveils-new-bi-turbo-v8-engine-pages-n54-engine-2.pdf), [hybrid gearbox](https://static.nhtsa.gov/odi/tsbs/2016/MC-10151357-9999.pdf)). The car's own warnings always come first. Alerts need the sensor and at least one display switched on.
 
 ## Waze ETA iOS
 
@@ -89,6 +86,12 @@ Shows engine oil, coolant and gearbox oil as blue digits. Choose a horizontal ro
 Gearbox oil is available on supported vehicles, from a changing BMW temperature signal or a read-only EGS query. Missing readings are omitted. The demos show all three sample readings while stationary. The cluster overlay uses the full panel independently of the map. [Temperature source reference](projects/sound-drive/apps/drive_temps/NOTICE)
 
 Enable **Show cold engine icon** in **Cold engine indicator** to display a blue car and thermometer while the vehicle is in READY and engine oil is below its warm threshold. If oil temperature is unavailable, the indicator uses coolant and its configured threshold. The icon has separate position and size controls and a stationary demo.
+
+Readings are blue with a warm-up bar and leave once warm. A reading comes back in red, with a short pulse, at 140 °C engine oil, 115 °C coolant or 120 °C gearbox oil, and leaves again 5 °C lower. The limits are adjustable estimates: no published values were found for this car, so they sit below the protection limits BMW documents for other models ([N54 engine](https://mbworld.org/forums/attachments/w211-amg/120980d1199122986-bmw-unveils-new-bi-turbo-v8-engine-pages-n54-engine-2.pdf), [hybrid gearbox](https://static.nhtsa.gov/odi/tsbs/2016/MC-10151357-9999.pdf)). The car's own warnings always come first. Alerts need the sensor and at least one display switched on.
+
+## Nav Data Test
+
+A temporary app for one drive. At build time it finds BMW's guidance services in the car's own interface catalog and asks for read access to them (no methods, no writes). It logs how their data is laid out, with road names replaced by their length and positions left out, and shows the log as QR codes. Remove it afterwards.
 
 ## Seat Comfort
 
