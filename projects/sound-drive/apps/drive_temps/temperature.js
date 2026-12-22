@@ -69,7 +69,8 @@ class Temperatures {
         return false;
     }
 
-    visible(settings, now, demo) {
+    /** always: also what is warm (the "Always" choice of a display) */
+    visible(settings, now, demo, always = settings.get('mode') === 'always') {
         const output = [];
         for (const sensor of SENSORS) {
             const { id } = sensor;
@@ -81,7 +82,7 @@ class Temperatures {
             const threshold = Number(settings.get(id + 'Warm')) || sensor.warm;
             if (value >= threshold) this.warmed.add(id);
             const hot = this.overheating(settings, sensor, value);
-            if (hot || settings.get('mode') === 'always' || !this.warmed.has(id)) output.push({ sensor, value, hot, warm: threshold });
+            if (hot || always || !this.warmed.has(id)) output.push({ sensor, value, hot, warm: threshold });
         }
         return output;
     }

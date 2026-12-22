@@ -12,7 +12,7 @@ const spec = require(path.join(appDir, 'app.json'));
 class Renderer extends EventEmitter {
     constructor() {
         super();
-        this.calls = [];
+        this.calls = []; this.decor = []; this.shine = []; this.snow = 0; this.decorDrops = 0;
         Renderer.clients.push(this);
     }
     connect() {
@@ -20,10 +20,18 @@ class Renderer extends EventEmitter {
         this.ready = true;
         this.emit('ready');
     }
-    image(args) { this.calls.push(['image', args]); return 1; }
-    pixels(ref, dirty, bytes) { this.calls.push(['pixels', bytes.length]); return true; }
+    image(args) {
+        if (args.z === 13) { this.decor.push(args); return 2; }
+        this.calls.push(['image', args]); return 1;
+    }
+    pixels(ref, dirty, bytes) {
+        if (ref === 2) this.snow++;
+        else if (dirty) this.shine.push([dirty[0], Buffer.from(bytes)]);
+        else this.calls.push(['pixels', bytes.length]);
+        return true;
+    }
     set(ref, rect) { this.calls.push(['set', rect]); }
-    drop() { this.calls.push(['drop']); }
+    drop(ref) { if (ref === 2) this.decorDrops++; else this.calls.push(['drop']); }
     close() { this.calls.push(['close']); this.ready = false; }
 }
 Renderer.clients = [];
@@ -99,6 +107,25 @@ const levels = ['light', 'medium', 'dark'].map(tone => {
 });
 assert(levels[0][0] > levels[1][0] && levels[1][0] > levels[2][0]);
 assert(Math.abs(levels[0][1] / levels[2][1] - 1) < 0.02, 'the stripes keep their colours');
+
+const { Decor } = require(path.join(appDir, 'decor'));
+const scene = new Decor(200, 40, { snow: true, lights: 'mixed', hat: { left: 40, right: 100 } });
+const ink = (canvas, x0, y0, x1, y1) => {
+    let sum = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) sum += canvas.d[((y - scene.box.y) * canvas.w + x - scene.box.x) * 4 + 3];
+    return sum;
+};
+let moved = 0, before = null;
+for (let ms = 0; ms < 8000; ms += 400) {
+    const frame = scene.frame(ms);
+    assert.strictEqual(ink(frame, 0, 2, 200, 40), 0, 'nothing falls over the letters');
+    assert.strictEqual(ink(frame, 44, -30, 96, 0), 0, 'nor over the hat');
+    assert.ok(ink(frame, 0, 42, 200, 60) > 0, 'the lights hang under them');
+    if (before && !Buffer.from(before.d.buffer).equals(Buffer.from(frame.d.buffer))) moved++;
+    before = frame;
+}
+assert.strictEqual(moved, 19);
+assert.ok(Buffer.from(scene.frame(0).d.buffer).equals(Buffer.from(scene.frame(8000).d.buffer)), 'the loop closes');
 
 async function main() {
     const app = new EventEmitter();
@@ -205,8 +232,44 @@ async function main() {
     hooks.statusCarSpeed2({ speedVehicleCentreOfGravity: 0 });
     onVisibility('MAIN', false);
     assert.strictEqual(Renderer.clients[clientsBefore + 1].calls.slice(-1)[0][0], 'close');
+    // snow and lights: off until chosen, in a picture of their own that moves with the badge
+    settings.set('enabled', true);
+    const last = Renderer.clients[Renderer.clients.length - 1];
+    assert.strictEqual(last.decor.length, 0);
+    actions.CL_SNOW();
+    actions.CL_LIGHTS();
+    actions.CL_LIGHTS_COLOR({ row: 2 });
+    assert.deepStrictEqual([values.get('snow'), values.get('lights'), values.get('lightsColor')], [true, true, 'warm']);
+    assert.deepStrictEqual([last.decor.length, last.decorDrops], [3, 2]);
+    const imagesNow = last.calls.filter(call => call[0] === 'image').length;
+    await new Promise(resolve => setTimeout(resolve, 1900));
+    assert.ok(last.snow > 10, 'it moves');
+    assert.strictEqual(last.calls.filter(call => call[0] === 'image').length, imagesNow, 'the badge is not redrawn for it');
+    // the band of light ran once and left the badge as it was
+    assert.ok(last.shine.length > 10 && last.shine.length < 40, 'one sweep: ' + last.shine.length);
+    const light = last.shine.map(([, bytes]) => bytes.reduce((sum, value) => sum + value, 0)), rest = light[light.length - 1];
+    assert.ok(Math.max(...light) > rest && light.every(value => value >= rest));
+    // XtraBoost: Shadowline and another sweep; Comfort: the silver again, no sweep
+    const shone = last.shine.length;
+    settings.set('comfortMode', 'same');
+    hooks.statusFESVehicleDynamicSwitchHMI({ actualValueModeDrivingExperience: 4 });
+    const silver = last.calls.filter(call => call[0] === 'image').length;
+    hooks.statusFESVehicleDynamicSwitchHMI({ actualValueModeDrivingExperience: 28 });
+    assert.strictEqual(last.calls.filter(call => call[0] === 'image').length, silver + 1);
+    await new Promise(resolve => setTimeout(resolve, 1900));
+    assert.ok(last.shine.length > shone + 10);
+    actions.CL_SHINE(); actions.CL_BOOST({ row: 0 });
+    const quiet = last.shine.length;
+    hooks.statusFESVehicleDynamicSwitchHMI({ actualValueModeDrivingExperience: 4 });
+    hooks.statusFESVehicleDynamicSwitchHMI({ actualValueModeDrivingExperience: 28 });
+    await new Promise(resolve => setTimeout(resolve, 700));
+    assert.strictEqual(last.shine.length, quiet, 'switched off');
+    actions.CL_SNOW(); actions.CL_LIGHTS();
+    const flakes = last.snow;
+    await new Promise(resolve => setTimeout(resolve, 300));
+    assert.strictEqual(last.snow, flakes, 'nothing runs once they are off');
     app.emit('shutdown');
     console.log('Cluster Logo catalog, textures, renderer lifecycle and controls passed (' + models.length + ' badges).');
 }
 
-main().catch(error => { console.error(error); process.exitCode = 1; });
+main().catch(error => { console.error(error); process.exit(1); });

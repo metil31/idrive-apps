@@ -17,8 +17,8 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 | **Metil's HUD Apps** | 0.3.0 | Turn signals, native CarPlay ETA, now-playing information, and the NAV and MAP keys opening CarPlay |
 | **Waze ETA iOS** | 0.4.0 | Waze ETA, turns with an arrow that bends as you get closer, roundabout exit number, lane guidance and forks |
 | **Speed Limit Romania** | 1.6.0 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
-| **Cluster Logo** | 0.1.9 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones and an optional Christmas hat |
-| **Drive Temps** | 0.1.6 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
+| **Cluster Logo** | 0.2.0 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, a light sweep, its own look in XtraBoost, and optional Christmas hat, snow and lights |
+| **Drive Temps** | 0.2.0 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
 | **Nav Data Test** | 0.2.0 | Temporary: shows whether the phone's navigation app sends turns to the car. Reads only |
 | **Waze CarPlay Reader** | 0.3.4 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
@@ -83,15 +83,17 @@ Select an emblem from **BMW M**, **M Performance**, **Electric M**, or **Custom*
 
 Choose **Preview logo** while stationary in READY to position the selected badge. Use the four direction buttons for 10 px steps, the size slider for heights from 14 to 56 px, or **Default position** to move it back to the top center. The preview ends when the vehicle moves, you leave the menu, or after 90 seconds. Enable **Show on cluster** to display the saved badge in READY. The live overlay starts switched off. [Badge references and credits](projects/sound-drive/apps/cluster_logo/NOTICE)
 
+**Letters** picks one of three silver tones or Shadowline, dark letters with the stripes in colour. **In XtraBoost** the badge can turn Shadowline by itself. A band of light runs once over it when it appears and on going into XtraBoost. The Christmas hat, the snow and the lights each have a switch and stay as you leave them; the lights come mixed, in the M colours, warm white or cold white.
+
 ## Drive Temps
 
-Shows engine oil, coolant and gearbox oil as blue digits. Choose a horizontal row or a vertical column independently for the HUD and cluster, and adjust each display's position and size in **Drive Temps**. **Until warm** hides each sensor for the rest of the current READY cycle after it reaches its configured threshold. The starting thresholds are 80 °C for oil and coolant and 60 °C for gearbox oil. These are adjustable display thresholds, not model-specific operating limits. Choose **Always** to keep readings visible.
+Shows engine oil, coolant and gearbox oil as arcs in the M colours that fill up to the warm threshold, or as plain digits (**Look**). Choose a horizontal row or a vertical column independently for the HUD and cluster, and adjust each display's position and size in **Drive Temps**. **Once warm** is set separately for the HUD and the cluster: **Hide** removes each sensor for the rest of the current READY cycle after it reaches its configured threshold. The starting thresholds are 80 °C for oil and coolant and 60 °C for gearbox oil. These are adjustable display thresholds, not model-specific operating limits. **Keep** leaves the readings visible.
 
 Gearbox oil is available on supported vehicles, from a changing BMW temperature signal or a read-only EGS query. Missing readings are omitted. The demos show all three sample readings while stationary. The cluster overlay uses the full panel independently of the map. [Temperature source reference](projects/sound-drive/apps/drive_temps/NOTICE)
 
 Enable **Show cold engine icon** in **Cold engine indicator** to display a blue car and thermometer while the vehicle is in READY and engine oil is below its warm threshold. If oil temperature is unavailable, the indicator uses coolant and its configured threshold. The icon has separate position and size controls and a stationary demo.
 
-Readings are blue with a warm-up bar and leave once warm. A reading comes back in red, with a short pulse, at 140 °C engine oil, 115 °C coolant or 120 °C gearbox oil, and leaves again 5 °C lower. The limits are adjustable estimates: no published values were found for this car, so they sit below the protection limits BMW documents for other models ([N54 engine](https://mbworld.org/forums/attachments/w211-amg/120980d1199122986-bmw-unveils-new-bi-turbo-v8-engine-pages-n54-engine-2.pdf), [hybrid gearbox](https://static.nhtsa.gov/odi/tsbs/2016/MC-10151357-9999.pdf)). The car's own warnings always come first. Alerts need the sensor and at least one display switched on.
+With **Hide**, readings leave once warm. A reading comes back in red, with a short pulse, at 140 °C engine oil, 115 °C coolant or 120 °C gearbox oil, and leaves again 5 °C lower. The limits are adjustable estimates: no published values were found for this car, so they sit below the protection limits BMW documents for other models ([N54 engine](https://mbworld.org/forums/attachments/w211-amg/120980d1199122986-bmw-unveils-new-bi-turbo-v8-engine-pages-n54-engine-2.pdf), [hybrid gearbox](https://static.nhtsa.gov/odi/tsbs/2016/MC-10151357-9999.pdf)). The car's own warnings always come first. Alerts need the sensor and at least one display switched on.
 
 ## Nav Data Test
 

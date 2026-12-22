@@ -38,7 +38,7 @@ assert.strictEqual(readings.visible({ get }, 301)[0].value, 77, 'a new drive res
 
 async function backgroundTest() {
     const subscriptions = new Map(), layers = [], changes = [], frames = [], dropped = [], pulses = [];
-    const settings = { values: { ...defaults }, get(key) { return this.values[key]; },
+    const settings = { values: { ...defaults, look: 'numbers' }, get(key) { return this.values[key]; },
         onChange(fn) { this.changed = fn; }, set(key, value) { this.values[key] = value; this.changed(key); } };
     let entry, now = 10000, timer, closed = 0;
     const egsReads = [];
@@ -85,6 +85,12 @@ async function backgroundTest() {
     const { rgba } = frames[0];
     assert.ok(rgba.some((v, i) => i % 4 === 0 && v === 104 && rgba[i + 1] === 202 && rgba[i + 2] === 255 && rgba[i + 3] === 255),
         'live readings produce opaque blue digits');
+    settings.set('look', 'arc');
+    const arc = frames[frames.length - 1].rgba, inks = [[90, 170, 240], [68, 102, 200], [238, 67, 82]];
+    for (const [r, g, b] of inks) assert.ok(arc.some((v, i) => i % 4 === 0 && v === r && arc[i + 1] === g && arc[i + 2] === b && arc[i + 3] === 255),
+        'the arc carries the three M colours');
+    assert.strictEqual(arc.length, rgba.length, 'the arc takes the same place');
+    settings.set('look', 'numbers');
     const count = frames.length;
     settings.set('hudX', 10);
     assert.strictEqual(changes[0].target.x, layers[0].x + 10);
@@ -118,6 +124,19 @@ async function backgroundTest() {
     const closes = closed;
     engine(95, 100);
     assert.ok(closed > closes && !service.snapshot().hot, 'nothing shown when warm');
+    // the cluster may keep them once warm while the HUD hides them
+    settings.set('cluster', true);
+    settings.set('clusterMode', 'always');
+    const kept = layers.length, sent = frames.length;
+    engine(96, 100);
+    assert.deepStrictEqual(layers.slice(-1).map(layer => layer.target), ['panel']);
+    assert.ok(frames.length > sent && frames.slice(sent).every(frame => layers[frame.ref - 1].target === 'panel'), 'only the cluster');
+    engine(141, 100);
+    assert.strictEqual(layers[layers.length - 1].target, 'hud', 'too hot: on the HUD again');
+    assert.ok(kept <= layers.length);
+    settings.set('cluster', false);
+    engine(95, 100);
+    pulses.length = 0;
     engine(139, 100);
     const quiet = frames.length;
     assert.strictEqual(service.snapshot().live, 0);
@@ -135,6 +154,7 @@ async function backgroundTest() {
     assert.strictEqual(service.snapshot().live, 0);
     settings.set('hotAlert', true);
     settings.set('gearbox', true);
+    await new Promise(resolve => setImmediate(resolve));
     const polls = egsReads.length;
     now += 30000; timer(); await new Promise(resolve => setImmediate(resolve));
     subscriptions.get('BasicDataSet');

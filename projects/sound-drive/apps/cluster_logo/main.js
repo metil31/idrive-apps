@@ -9,14 +9,18 @@ const { driveProfiles } = require('./kit/drive-profile');
 const { withFade } = require('./kit/fade-render');
 const ClusterRender = withFade(require('./cluster_render_client').ClusterRender);
 const { plan, draw } = require('./badge');
-const { drawOverlay, overlayPadding, hatFor } = require('./badge-overlay');
+const { drawOverlay, overlayPadding, hatFor, downsample } = require('./badge-overlay');
+const { Decor, LIGHTS } = require('./decor');
+const { shineFrame, SHINE_MS } = require('./shine');
 
 const PANEL = { w: 1920, h: 720, x: 960, y: 83 };
 const SIZES = [14, 18, 22, 26, 30, 34, 38, 44, 50, 56];
 const CONDITION = 'de.bmw.infrastructure.VehicleCondition';
 const DIRECTIONS = [['LEFT', 'x', -10], ['RIGHT', 'x', 10], ['UP', 'y', -10], ['DOWN', 'y', 10]];
 const DEFAULT_SIZE = 4;
-const TONE_KEYS = ['light', 'medium', 'dark'];
+const TONE_KEYS = ['light', 'medium', 'dark', 'shadowline'];
+const BOOST_KEYS = ['same', 'shadowline'];
+const SHINE_STEP_MS = 40, SHINE_AFTER_MS = 500, SNOW_STEP_MS = 100, LIGHTS_STEP_MS = 200;
 // what each driving mode keeps of its own: Sport's values are the settings themselves, Comfort's are its own
 const PROFILE = { keys: ['enabled', 'logo', 'x', 'y', 'size'], enables: ['enabled'] };
 
@@ -37,6 +41,15 @@ function toneOf(settings) {
     return TONE_KEYS.includes(tone) ? tone : 'medium';
 }
 
+const isBoost = settings => settings.driving() !== null && settings.profile() === 'sport';
+
+/** The tone shown: XtraBoost may have its own. */
+function shownTone(settings) {
+    return isBoost(settings) && settings.get('boostLook') !== 'same' ? 'shadowline' : toneOf(settings);
+}
+
+const lightsOf = settings => LIGHTS.includes(settings.get('lightsColor')) ? settings.get('lightsColor') : LIGHTS[0];
+
 function catalog(spec) {
     return spec.screens[0].items.filter(item => item[1].startsWith('CL_MODEL'));
 }
@@ -52,10 +65,26 @@ function background(ctx) {
     const { app, signals, log, spec } = ctx;
     const settings = driveProfiles(ctx, PROFILE).live;
     const models = new Set([].concat(...catalog(spec).map(item => item[3].slice(1))));
-    let ready = false, client, layer, art, master, overlay, lastLook, stopped = false;
+    let ready = false, client, layer, art, master, overlay, badge, hatImage, lastLook, stopped = false;
+    let decor = null, shine = null, shineDue = true, wasBoost = false, wasDemo = false;
     const demo = displayPreview(signals, log, () => ready && !stopped, refresh);
 
+    function dropDecor(keepLayer) {
+        if (!decor) return;
+        clearInterval(decor.timer);
+        if (!keepLayer) client.drop(decor.ref);
+        decor = null;
+    }
+
+    function stopShine() {
+        if (shine) { clearTimeout(shine.wait); clearInterval(shine.timer); }
+        shine = null;
+    }
+
     function close() {
+        dropDecor(true);
+        stopShine();
+        shineDue = true;            // each time the badge appears
         if (client) client.close();
         client = layer = null;
     }
@@ -73,7 +102,7 @@ function background(ctx) {
         }
         if (!client.ready || !String(client.targets).split(',').includes('panel:1920x720')) return;
         const logo = selectedLogo(settings, models);
-        const tone = toneOf(settings), hat = settings.get('christmasHat') === true;
+        const tone = shownTone(settings), hat = settings.get('christmasHat') === true;
         const look = [logo, tone, hat].join('|');
         if (lastLook !== look) {
             art = plan(logo);
@@ -85,14 +114,21 @@ function background(ctx) {
         const pad = overlayPadding(h);
         const rect = { x: x - pad, y: y - pad, w: w + 2 * pad, h: h + 2 * pad };
         if (layer && (layer.look !== look || layer.rect.h !== rect.h)) {
+            // redrawn in the middle of a sweep (the driving mode came in): the new picture gets it
+            if (shine) shineDue = true;
+            stopShine();
             client.drop(layer.ref);
             layer = null;
         }
         if (!layer) {
-            if (!overlay || overlay.h !== rect.h) overlay = drawOverlay(master, w, h, hat ? hatFor(art, h) : null);
+            if (!overlay || overlay.h !== rect.h) {
+                hatImage = hat ? hatFor(art, h) : null;
+                badge = downsample(master, w, h);
+                overlay = drawOverlay(master, w, h, hatImage, badge);
+            }
             const ref = client.image(Object.assign({
                 target: 'panel', klass: 'overlay', z: 12, iw: overlay.w, ih: overlay.h,
-                sampling: 'bilinear', contend: 0, yield: 1,
+                sampling: 'bilinear', fps: 25, contend: 0, yield: 1,
             }, rect));
             if (!ref) return;
             const { d } = overlay;
@@ -105,6 +141,56 @@ function background(ctx) {
             client.set(layer.ref, rect);
             layer.rect = rect;
         }
+        const boost = isBoost(settings), previewing = !!demo.current();
+        if (boost && !wasBoost || previewing && !wasDemo) shineDue = true;
+        wasBoost = boost; wasDemo = previewing;
+        if (layer && shineDue) {
+            shineDue = false;
+            if (settings.get('shine') !== false) startShine(pad);
+        }
+        updateDecor(x, y, w, h, hat);
+    }
+
+    // the band of light: at the start, on going into XtraBoost and in the preview
+    function startShine(pad) {
+        stopShine();
+        const run = shine = { sent: false }, { ref } = layer;
+        const area = { x: pad, y: pad, w: badge.w, h: badge.h };
+        run.wait = setTimeout(() => {
+            const from = Date.now();
+            run.timer = setInterval(() => {
+                if (!client || !layer || layer.ref !== ref) { stopShine(); return; }
+                const part = (Date.now() - from) / SHINE_MS, last = part < 0 || part >= 1;
+                const sent = client.pixels(ref, [area], shineFrame(overlay, badge, hatImage, pad, last ? 1 : part, last ? 0 : 0.8));
+                if (last && sent) stopShine();
+            }, SHINE_STEP_MS);
+        }, SHINE_AFTER_MS);
+    }
+
+    function updateDecor(x, y, w, h, hat) {
+        const snow = settings.get('snow') === true, lights = settings.get('lights') === true ? lightsOf(settings) : '';
+        const key = [w, h, snow, lights, hat && art.hatX].join('|');
+        if (decor && decor.key !== key) dropDecor();
+        if (!layer || !snow && !lights) return;
+        const at = box => ({ x: x + box.x, y: y + box.y, w: box.w, h: box.h });
+        if (!decor) {
+            const unit = h / art.height;
+            const drawing = new Decor(w, h, { snow, lights, hat: hat ? { left: (art.hatX - 48) * unit, right: (art.hatX + 72) * unit } : null });
+            const rect = at(drawing.box);
+            const ref = client.image(Object.assign({ target: 'panel', klass: 'overlay', z: 13, iw: rect.w, ih: rect.h,
+                sampling: 'nearest', fps: 10, contend: 0, yield: 1 }, rect));
+            if (!ref) return;
+            const show = () => {
+                if (!client || !client.ready) return;
+                const { d } = drawing.frame(Date.now());
+                client.pixels(ref, null, Buffer.from(d.buffer, d.byteOffset, d.byteLength));
+            };
+            decor = { key, ref, rect, box: drawing.box, timer: setInterval(show, snow ? SNOW_STEP_MS : LIGHTS_STEP_MS) };
+            show();
+            return;
+        }
+        const rect = at(decor.box);
+        if (rect.x !== decor.rect.x || rect.y !== decor.rect.y) { client.set(decor.ref, rect); decor.rect = rect; }
     }
 
     function updateReady(value) {
@@ -146,6 +232,11 @@ function start(ctx) {
         ui.onClick(id, ({ row }) => { if (row > 0 && values[row]) settings.set('logo', values[row]); });
     }
     ui.onClick('CL_HAT', () => settings.set('christmasHat', settings.get('christmasHat') !== true));
+    ui.onClick('CL_SNOW', () => settings.set('snow', settings.get('snow') !== true));
+    ui.onClick('CL_LIGHTS', () => settings.set('lights', settings.get('lights') !== true));
+    ui.onClick('CL_LIGHTS_COLOR', ({ row }) => { if (LIGHTS[row]) settings.set('lightsColor', LIGHTS[row]); });
+    ui.onClick('CL_SHINE', () => settings.set('shine', settings.get('shine') === false));
+    ui.onClick('CL_BOOST', ({ row }) => { if (BOOST_KEYS[row]) settings.set('boostLook', BOOST_KEYS[row]); });
     ui.onClick('CL_SILVER', ({ row }) => { if (TONE_KEYS[row]) settings.set('silver', TONE_KEYS[row]); });
     const slider = ui.comp('CL_SIZE');
     if (slider) slider.on('changed', step => { if (Number.isInteger(step) && SIZES[step]) settings.set('size', step); });
@@ -181,6 +272,11 @@ function start(ctx) {
             write(id, Math.max(0, values.indexOf(logo)), value => ui.selected(id, value));
         }
         write('CL_HAT', settings.get('christmasHat') === true, value => ui.checked('CL_HAT', value));
+        write('CL_SNOW', settings.get('snow') === true, value => ui.checked('CL_SNOW', value));
+        write('CL_LIGHTS', settings.get('lights') === true, value => ui.checked('CL_LIGHTS', value));
+        write('CL_LIGHTS_COLOR', LIGHTS.indexOf(lightsOf(settings)), value => ui.selected('CL_LIGHTS_COLOR', value));
+        write('CL_SHINE', settings.get('shine') !== false, value => ui.checked('CL_SHINE', value));
+        write('CL_BOOST', settings.get('boostLook') === 'same' ? 0 : 1, value => ui.selected('CL_BOOST', value));
         write('CL_SILVER', TONE_KEYS.indexOf(toneOf(settings)), value => ui.selected('CL_SILVER', value));
         write('CL_SIZE', step, value => {
             ui.cells('CL_SIZE', 0, { TextDescription: t('Height ', 'Inaltime ') + SIZES[value] + ' px' });

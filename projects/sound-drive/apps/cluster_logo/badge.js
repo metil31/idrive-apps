@@ -34,7 +34,7 @@ const STRIPES = [
 ];
 const SILVER = ['#afb0b2', '#c5c6c8', '#e7e8ea', '#ececed', '#c4c5c8', '#a8aaae', '#b6b7ba', '#a5a7aa'];
 // How much of the light silver each tone keeps.
-const TONES = { light: 1, medium: 0.84, dark: 0.68 };
+const TONES = { light: 1, medium: 0.84, dark: 0.68, shadowline: 0.33 };
 const HEIGHT = 88;
 const MAX_SCALE = 4;
 const MAX_TEXTURE_WIDTH = 1920;

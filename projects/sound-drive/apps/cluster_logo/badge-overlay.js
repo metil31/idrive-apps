@@ -89,8 +89,7 @@ function hatFor(art, height) {
 }
 
 /** hat (hatFor, optional) is drawn in the margin above: the badge keeps its place and size. */
-function drawOverlay(master, width, height, hat) {
-    const badge = downsample(master, width, height);
+function drawOverlay(master, width, height, hat, badge = downsample(master, width, height)) {
     const pad = overlayPadding(height);
     const canvas = new Canvas(width + 2 * pad, height + 2 * pad);
 
@@ -120,4 +119,4 @@ function drawOverlay(master, width, height, hat) {
     return canvas;
 }
 
-module.exports = { drawOverlay, hatFor, overlayPadding };
+module.exports = { drawOverlay, hatFor, overlayPadding, downsample };
