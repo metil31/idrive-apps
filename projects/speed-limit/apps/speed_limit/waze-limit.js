@@ -2,7 +2,7 @@
 
 const net = require('net');
 const SOCKET = '/run/waze-eta-reader/control.sock';
-const MAX_AGE = 6500;
+const MAX_AGE = 10500;       // as the reader keeps a limit: two captures and one it could not read
 const POLL_MS = 1500;
 
 function requestLimit(done) {
@@ -16,15 +16,16 @@ function requestLimit(done) {
     });
     socket.on('close', hadError => {
         if (!hadError && body.endsWith('\n')) {
-            try { const data = JSON.parse(body); done(data && data.limit); return; } catch (error) {}
+            try { const data = JSON.parse(body); done(data && data.limit, data && (data.limitCode || data.code)); return; } catch (error) {}
         }
-        done(null);
+        done(null, 'offline');
     });
 }
 
-function eligible(reading, roadSince, now) {
+/** A confirmed reading: seen twice, the last time not before `since` (the map's own limit changed then) and still fresh. */
+function eligible(reading, since, now) {
     return reading && Number.isInteger(reading.kmh) && reading.kmh >= 10 && reading.kmh <= 130 && reading.kmh % 5 === 0 &&
-        Number.isFinite(reading.at) && Number.isFinite(reading.since) && reading.since >= roadSince &&
+        Number.isFinite(reading.at) && Number.isFinite(reading.since) && reading.at >= since &&
         reading.since < reading.at && reading.at - reading.since < MAX_AGE &&
         reading.at <= now && now - reading.at < MAX_AGE ? reading.kmh : null;
 }
@@ -46,24 +47,30 @@ class WazeLimit {
         this.epoch = {};
         this.pending = false;
         this.last = null;
+        this.code = '';
         this.road = '';
-        this.since = Infinity;
+        this.mapped = null;
+        this.since = 0;
         this.due = 0;
     }
 
-    tick(now, road) {
-        if (this.road !== road) {
-            this.last = null;
-            this.road = road;
-            this.since = road ? now : Infinity;
+    /** road: '' while a reading must not be used; mapLimit: the limit the map has tagged here, else null. A new piece of
+     * road alone keeps the reading (a town's streets change piece every few seconds, faster than two captures take);
+     * a new tagged limit asks for a capture made after it. */
+    tick(now, road, mapLimit) {
+        this.road = road;
+        if (mapLimit) {
+            if (this.mapped && this.mapped !== mapLimit) this.since = now;
+            this.mapped = mapLimit;
         }
         if (this.pending || now < this.due) return;
         this.pending = true;
         this.due = now + POLL_MS;
         const epoch = this.epoch;
-        this.request(reading => {
+        this.request((reading, code) => {
             if (epoch !== this.epoch) return;
             this.last = reading;
+            this.code = code || '';
             this.pending = false;
         });
     }

@@ -16,11 +16,11 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 | --- | --- | --- |
 | **Metil's HUD Apps** | 0.2.10 | Turn signals, native CarPlay ETA, and now-playing information |
 | **Waze ETA iOS** | 0.3.15 | Waze ETA, turns, roundabout exit number, lane guidance and forks |
-| **Speed Limit Romania** | 1.3.6 | Offline speed limits, cameras and priority signs, with Waze preferred when confirmed |
+| **Speed Limit Romania** | 1.4.0 | Current and next speed limits, cameras and priority signs, with Waze preferred when confirmed |
 | **Cluster Logo** | 0.1.7 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa |
 | **Drive Temps** | 0.1.5 | Temperatures on the HUD and cluster, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
-| **Waze CarPlay Reader** | 0.3.3 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
+| **Waze CarPlay Reader** | 0.3.4 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
 
 ## Driving modes
 
@@ -50,15 +50,17 @@ The capture reads the **centre display**. The separate cluster video can remain 
 
 The offline map provides speed limits and advance alerts for cameras, STOP and Give way. You can correct a particular road manually from the menu. The HUD speed sign can be as small as 40 px. The cluster overlay uses the iDrive 7 full panel (1920 × 720) with or without a map in the cluster. Use the movement controls to adjust the position in 10 px steps. While the panel is visible, iDrive can hide its stock cluster media widget. BMW display arbitration may temporarily hide the overlay during a vehicle warning. Priority signs briefly replace the speed sign in the same position. Their HUD and cluster switches are independent. Demos cover the speed sign, camera, STOP and Give way.
 
-To try the experimental supplement, set Waze on the iPhone to always show the speed limit next to its speedometer. Start a route, then select one of the following options in **Speed Limit Romania → Waze speed limit**. [Waze speedometer settings](https://support.google.com/waze/answer/6386895/get-speed-limit-alerts?hl=en-GB)
+To try the experimental supplement, set Waze on the iPhone to always show the speed limit next to its speedometer. Waze has to be visible in CarPlay; a route is not needed. Then select one of the following options in **Speed Limit Romania → Waze speed limit**. [Waze speedometer settings](https://support.google.com/waze/answer/6386895/get-speed-limit-alerts?hl=en-GB)
 
 - **Prefer Waze** is the default and is applied once during this upgrade. A confirmed Waze limit overrides a different offline value, including local corrections. The menu identifies when Waze is being shown or agrees with the offline limit.
 - **Off** uses the offline map and local corrections.
 - **When the offline limit is uncertain** accepts a confirmed Waze reading when the offline value is missing, inferred, conditional, variable or directionally uncertain.
 
-Reading Waze requires the app visible on the main iDrive screen in Apple CarPlay, with a readable metric trip and speed-limit sign. If the arrival clock is unreadable in the full-screen layout, the trip row can still confirm metric units. Two consecutive sign readings must agree. A change in the locally matched road or direction resets that confirmation. The app falls back to the offline result when Waze's reading expires or becomes unconfirmed. The source selection only affects the displayed limit.
+Reading Waze requires the app visible on the main iDrive screen in Apple CarPlay, with a readable speed-limit sign. Two sign readings must agree. One unreadable capture in between does not reset them. When the tagged limit in the offline map changes, the app asks for a capture made after the change. The status row says why no Waze limit is available, for example when Waze is not on the screen. The app falls back to the offline result when Waze's reading expires or becomes unconfirmed. The source selection only affects the displayed limit.
 
 See [data provenance and verification](projects/speed-limit/VERIFICARE.md) for the offline pack and the difference between source disagreement and a verified permanent correction. Follow the actual road signs.
+
+**Show the next limit ahead** adds a smaller sign above the current one with the distance, from 300 m. It follows the road in the offline map and appears only when the map has the next limit tagged and the way ahead is clear, so it stays hidden before forks and roundabouts. It is also hidden while Waze shows a different current limit from the map. Check it with `node projects/speed-limit/kit/tools/test_speed_limit_next.js`.
 
 ## Metil's HUD Apps
 

@@ -2,8 +2,8 @@
   "id": "speed_limit",
   "title": "Speed Limit Romania",
   "description": "Offline speed limits and priority signs from OpenStreetMap Romania.",
-  "version": "1.3.6",
-  "requires": {"waze-eta-reader": "0.3.2"},
+  "version": "1.4.0",
+  "requires": {"waze-eta-reader": "0.3.4"},
   "language": "en",
   "vendor": "custom",
   "loggingId": "OASL",
@@ -92,6 +92,7 @@
             "Off"
           ]
         ],
+        ["checkbox", "SL_NEXT", "Show the next limit ahead"],
         [
           "text",
           "SL_LIMIT",
@@ -394,6 +395,13 @@
       "hidden": true
     },
     {
+      "key": "nextLimit",
+      "label": "Show the next limit ahead",
+      "type": "bool",
+      "default": true,
+      "hidden": true
+    },
+    {
       "key": "driveLog",
       "label": "Drive log",
       "type": "bool",
@@ -627,6 +635,7 @@
       "SL_SHOW": ["Afiseaza pe", ["Bord", "HUD", "HUD si bord", "Oprit"]],
       "SL_OVER": ["Semn rosu peste limita", ["Oprit", "+5 km/h", "+10 km/h", "+15 km/h", "+20 km/h"]],
       "SL_NOLIMIT": ["Cand limita lipseste", ["Ascunde semnul", "Afiseaza ---"]],
+      "SL_NEXT": ["Arata limita urmatoare"],
       "SL_CAMS": ["Camere de viteza", ["Avertizeaza", "Oprit"]],
       "SL_LIMIT": ["Limita de viteza: -"],
       "SL_HEAD_ROAD": ["Drumul curent"],

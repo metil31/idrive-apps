@@ -8,6 +8,7 @@
  * Setting "show": cluster | hud | both | off (as Maps on cluster's Show on).
  * Cluster: draws on the full iDrive 7 panel, independently of any map or navigation app.
  * A view with camera: '350 m' (a speed camera ahead) adds the camera pill to the sign's right (sign.js).
+ * A view with next: { limit, text: '300 m' } adds the next limit above the sign, partly behind it (next-sign.js).
  * HUD (800 x 480): beside BMW's own speed (transparent pixels are see-through); it gives way to BMW's pop-ups on the
  * HUD (yield 1), unless setting "hudKeep" keeps it over them (yield 0).
  * Each place has its size and offset settings: hudSize/X/Y, clusterSize/X/Y (the panel). A view
@@ -18,6 +19,7 @@
 const { ClusterRender } = require('./crclient');
 const { drawSign, signWidth, TEXTURE_SCALE } = require('./sign');
 const { junctionFrame } = require('./junction-sign');
+const { nextFrame, geometry } = require('./next-sign');
 
 const TARGETS = {
     hud: { w: 800, h: 480, cx: 175, cy: 290, size: 'hudSize', x: 'hudX', y: 'hudY', def: 88 },
@@ -150,6 +152,7 @@ class Outputs {
             const cam = show ? view.camera || '' : '';
             const w = show ? this._where(t, cam) : null;
             const place = w && { x: w.x, y: w.y, w: w.W, h: w.size };
+            this._applyNext(t, show && alpha === 1 && !cam && !view.demo ? view.next : null, w, yld);
             if (!place) {
                 if (L && L.visible) { cr.set(L.ref, { visible: 0 }); L.visible = false; }
                 return;
@@ -180,6 +183,40 @@ class Outputs {
             }
             if (sign) { cr.pixels(L.ref, sign.px); L.key = key; }
         });
+    }
+
+    /** The next limit's own layer, under the sign's: the sign keeps its place and picture when it comes and goes. */
+    _applyNext(surface, next, w, yld) {
+        const cr = this.cr, key = surface + 'Next', T = TARGETS[surface];
+        let L = this.layers[key], place = null, left = false;
+        if (next) {
+            let g = geometry(w.size, false);
+            if (w.x + g.dx + g.w > T.w) { left = true; g = geometry(w.size, true); }
+            // no room above the sign (moved to the very top): not shown, rather than over the sign
+            if (w.y + g.dy >= 0) place = { x: Math.max(0, w.x + g.dx), y: w.y + g.dy, w: g.w, h: g.d };
+        }
+        if (!place) {
+            if (L && L.visible) { cr.set(L.ref, { visible: 0 }); L.visible = false; }
+            return;
+        }
+        if (L && (L.place.w !== place.w || L.place.h !== place.h)) {
+            cr.drop(L.ref);
+            delete this.layerStates[L.ref];
+            delete this.layers[key];
+            L = null;
+        }
+        if (!L) {
+            const hud = surface === 'hud';
+            const ref = cr.image(Object.assign({ target: surface, class: hud ? 'alert' : 'overlay', z: (hud ? 900 : 0) + 19, iw: place.w * TEXTURE_SCALE, ih: place.h * TEXTURE_SCALE, sampling: 'bilinear', opacity: 1,
+                fps: 4, visible: 1, contend: 0, yield: yld }, place));
+            L = this.layers[key] = { ref, place, key: '', visible: true, yld };
+        } else {
+            if (L.place.x !== place.x || L.place.y !== place.y) { cr.set(L.ref, place); L.place = place; }
+            if (L.yld !== yld) { cr.set(L.ref, { yield: yld }); L.yld = yld; }
+            if (!L.visible) { cr.set(L.ref, { visible: 1 }); L.visible = true; }
+        }
+        const picture = [next.limit, next.text, w.size, left].join(':');
+        if (L.key !== picture) { cr.pixels(L.ref, nextFrame(next, w.size, left).px); L.key = picture; }
     }
 
     _applyJunction(surface, blend, yld) {

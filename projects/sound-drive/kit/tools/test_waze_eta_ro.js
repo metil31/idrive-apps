@@ -7,7 +7,7 @@ const path = require('path');
 const vm = require('vm');
 const zlib = require('zlib');
 const { model, readEta, readMetricTrip, readTurn, readSpeedLimit, hasWazeDock } = require('../../tools/waze-eta-reader/ocr');
-const { state, KEEP, LEASE } = require('../../tools/waze-eta-reader/reader');
+const { state, limitIn, KEEP, LEASE } = require('../../tools/waze-eta-reader/reader');
 const { ScaledCanvas } = require('../runtime/canvas');
 const atlas = require('../../tools/waze-eta-reader/eta-atlas.json');
 const templates = model([atlas]);
@@ -151,6 +151,15 @@ dual.start('limit');
 time += 4000;
 dual.result(dualToken, synthetic, null, left, 130);
 assert.strictEqual(dual.snapshot().limit.kmh, 130);
+dual.start('limit');
+time += 4000;
+dual.result(dualToken, synthetic, null, left, null, time, 'no-sign');
+assert.strictEqual(dual.snapshot().limit.kmh, 130, 'one unreadable frame keeps the confirmed limit');
+assert.strictEqual(dual.snapshot().limitCode, 'no-sign');
+dual.start('limit');
+time += 7000;
+assert.strictEqual(dual.snapshot().limit, null, 'an unrefreshed limit ends');
+time -= 7000;
 dual.setFront(false);
 assert.strictEqual(dual.snapshot().limit, null, 'a hidden centre screen cannot supply a live limit');
 
@@ -194,6 +203,8 @@ if (external.length) {
         assert.strictEqual(hasWazeDock(withoutWaze, 1280, 480), false);
         assert.strictEqual(readTurn(fs.readFileSync(external[2]), 1280, 480, templates, mode), null);
     }
+    // without a route: no ETA on the screen, the sign alone
+    assert.deepStrictEqual(limitIn(fs.readFileSync(external[2]), 1280, 480, templates, null), { limit: 30, reason: '' });
     const rightFixture = fs.readFileSync(external[1]);
     const original = Buffer.from(rightFixture);
     for (let y = 24; y < 79; y++) for (let x = 108; x < 164; x++) {

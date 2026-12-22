@@ -25,6 +25,7 @@ const Car = require('./kit/car');
 const { menuLanguage } = require('./kit/menu-language');
 const { driveProfiles } = require('./kit/drive-profile');
 const { WazeLimit, chooseWazeLimit } = require('./waze-limit');
+const { Ahead, metresText } = require('./ahead');
 const { LimitPack } = require('./limitpack');
 const { Matcher } = require('./matcher');
 const { Position, DemoDrive } = require('./position');
@@ -147,6 +148,7 @@ class Engine {
                 this.matcher = new Matcher(this.pack, { defaults: this.defaults(), fixes: this.fixes });
                 this.cams = new Cameras(this.pack.cameras);
                 this.junctions = new Junctions(this.pack, JUNCTION_DATA.signs);
+                this.ahead = new Ahead(this.pack, { defaults: this.matcher.defaults, fixes: this.fixes });
                 if (this.demoOn) this.demo = new DemoDrive(this.pack, { way: this.settings.get('demoWay'), speed: this.settings.get('demoSpeed') });
             } catch (e) { this.packError = String(e.message || e); this.log.error('map: ' + this.packError); this.active = false; return; }
             if (!this.demoOn) this.position.start().catch((e) => this.log.warn('position: ' + e));
@@ -160,7 +162,7 @@ class Engine {
             this.waze.reset();
             if (this.pack) this.pack.close();
             this.pack = null; this.matcher = null; this.demo = null; this.cams = null; this.camera = null;
-            this.junctions = this.junction = this.junctionDemo = null;
+            this.junctions = this.junction = this.junctionDemo = this.ahead = null;
             this.view = null; this.res = null; this.fix = null; this.speed = null;
         }
         this._changed();
@@ -189,7 +191,8 @@ class Engine {
         if ((wazeMode === 'uncertain' || wazeMode === 'prefer') && this.condition === 10 && !this.demo) {
             const road = r && r.state === 'match' && r.way && r.dir && this.fix && this.fix.age <= 2500 ?
                 r.way + ':' + r.dir : wazeMode === 'prefer' ? 'unmatched' : '';
-            this.waze.tick(now, road);
+            // a limit the map itself has here: when it changes, a Waze reading from before the change no longer counts
+            this.waze.tick(now, road, r && r.limit && !r.inferred ? r.limit : null);
         } else if (this.waze.road || this.waze.due) this.waze.reset();
         this._decide(now);
         const live = approaching && this.fix && this.fix.age <= 2500;
@@ -326,6 +329,9 @@ class Engine {
         } else if (s.get('noLimit') === 'dashes') {
             this.view = { limit: null, unknown: true, inferred: false, over: false };     // "---", as BMW's own
         } else this.view = null;
+        // the next limit ahead, only while the sign shows what the map says here (where Waze differs, the map is behind)
+        const next = this.ahead && this.settings.get('nextLimit') !== false && this.fix && this.fix.age <= 2500 ? this.ahead.update(this.fix, r) : null;
+        if (next && this.view && this.view.limit === r.limit) this.view = Object.assign({}, this.view, { next: { limit: next.limit, text: metresText(next.metres) } });
         // the camera's distance in the pill beside the sign (with "---" when no limit is known)
         if (this.camera) {
             const camera = camText(this.camera.dist);
@@ -369,6 +375,16 @@ const STEP = { hud: 10, panel: 10 };
 function placeOf(k) {
     const target = k === 'hud' ? 'hud' : 'panel', T = TARGETS[target];
     return { target, show: k, size: T.size, x: T.x, y: T.y, def: T.def, sizes: SIZES[target], step: STEP[target], row: k === 'hud' ? 'SL_HUD' : 'SL_CL' };
+}
+
+/** Why there is no Waze limit now, as the reader reports it. */
+function wazeWaiting(code, t) {
+    if (code === 'offline') return t('Waze: reader not running', 'Waze: cititorul nu ruleaza');
+    if (code === 'hidden') return t('Waze: open CarPlay on the main screen', 'Waze: deschide CarPlay pe ecranul principal');
+    if (code === 'no-waze') return t('Waze: not visible on the screen', 'Waze: nu se vede pe ecran');
+    if (code === 'no-sign') return t('Waze: no limit sign on the screen', 'Waze: fara semn de limita pe ecran');
+    if (code === 'capture-failed') return t('Waze: screen capture failed', 'Waze: captura ecranului a esuat');
+    return t('Waze: waiting for a confirmed limit', 'Waze: asteapta o limita confirmata');
 }
 
 function limitText(e, t) {
@@ -494,6 +510,7 @@ mgu.run({
             once('nolim', nolim, () => ui.selected('SL_NOLIMIT', nolim));
             const cams = Math.max(0, CAMS.indexOf(s.get('cameras')));
             once('cams', cams, () => ui.selected('SL_CAMS', cams));
+            once('next', s.get('nextLimit') !== false, () => ui.checked('SL_NEXT', s.get('nextLimit') !== false));
             once('limit', lim, () => ui.text('SL_LIMIT', lim));
             const wazeMode = Math.max(0, WAZE_MODES.indexOf(s.get('wazeLimit')));
             once('wazeMode', wazeMode, () => ui.selected('SL_WAZE', wazeMode));
@@ -502,7 +519,7 @@ mgu.run({
                 'Waze: ' + reading + ' km/h · ' +
                 (engine.view && engine.view.source === 'waze' ? t('shown', 'afisat') :
                     engine.res && engine.res.limit === reading ? t('matches offline', 'identic cu offline') : t('offline shown', 'se afiseaza offline')) :
-                t('Waze: waiting for a confirmed limit', 'Waze: asteapta o limita confirmata');
+                wazeWaiting(engine.waze.code, t);
             once('wazeStatus', wazeStatus, () => ui.text('SL_WAZE_STATUS', wazeStatus));
             once('keep', !!s.get('hudKeep'), () => ui.checked('SL_HUD_KEEP', !!s.get('hudKeep')));
             once('map', mapText(engine, t), () => ui.text('SL_MAP', mapText(engine, t)));
@@ -545,6 +562,7 @@ mgu.run({
         ui.onClick('SL_OVER', (ev) => { const v = OVER[ev.row]; if (v != null) { done.over = ev.row; s.set('overspeed', v); } });
         ui.onClick('SL_NOLIMIT', (ev) => { const v = NOLIMIT[ev.row]; if (v) { done.nolim = ev.row; s.set('noLimit', v); } });
         ui.onClick('SL_CAMS', (ev) => { const v = CAMS[ev.row]; if (v) { done.cams = ev.row; s.set('cameras', v); } });
+        ui.onClick('SL_NEXT', () => s.set('nextLimit', s.get('nextLimit') === false));
         ui.onClick('SL_HUD_KEEP', () => { if (on(placeOf('hud'))) s.set('hudKeep', !s.get('hudKeep')); });
         ui.onClick('SL_JUNCTION', () => { if (on(placeOf('hud'))) s.set('junctionHud', s.get('junctionHud') !== true); });
         ui.onClick('SL_JUNCTION_CL', () => {

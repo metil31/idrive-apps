@@ -3,14 +3,14 @@
 const fs = require('fs');
 const net = require('net');
 const { execFile } = require('child_process');
-const { model, readEta, readMetricTrip, readTurn, readSpeedLimit, hasWazeDock } = require('./ocr');
+const { model, readEta, readTurn, readSpeedLimit, hasWazeDock } = require('./ocr');
 const INTERVAL = 4000;
 const MAX_BACKOFF = 24000;
 const CAPTURE_TIMEOUT = 4500;
 const KEEP = 120000;
 const TURN_KEEP = 9500;
 const LEASE = 12000;
-const LIMIT_KEEP = 6500;
+const LIMIT_KEEP = 10500;     // two captures and one that could not be read
 const START_WINDOW = 45000;
 const FRAME = '/run/waze-eta-reader/frame.rgb';
 const SOCKET = '/run/waze-eta-reader/control.sock';
@@ -36,7 +36,8 @@ function state(now) {
     let candidateLanes = '';
     const clearTurn = () => { lastTurn = candidateTurn = null; missedTurn = false; candidateLanes = ''; };
     let lastLimit = null, candidateLimit = null;
-    const clearLimit = () => { lastLimit = candidateLimit = null; };
+    let limitCode = 'waiting';
+    const clearLimit = () => { lastLimit = candidateLimit = null; limitCode = 'waiting'; };
     const leased = (channel) => now() < ends[channel];
     const active = () => leased('navigation') || leased('limit');
     const canCapture = () => front === true || (front === null && (guidance || now() < bootstrap));
@@ -70,15 +71,19 @@ function state(now) {
         captureToken() { return active() && canCapture() ? generation : null; },
         wantsLimit: () => leased('limit'),
         wantsManeuvers: () => leased('navigation') && maneuvers,
-        result(token, value, reason, turn, limit, capturedAt = now()) {
+        result(token, value, reason, turn, limit, capturedAt = now(), limitReason = '') {
             if (!active() || !canCapture() || token !== generation) return;
-            if (!leased('limit') || !limit) clearLimit();
+            if (!leased('limit')) clearLimit();
+            // one frame without a readable sign (a banner over it, a redraw) keeps the last one until it is too old
+            else if (!limit) limitCode = limitReason || (value ? 'no-sign' : reason || 'no-sign');
             else {
                 const previous = candidateLimit;
+                limitCode = 'confirming';
                 // A late or conflicting frame cannot refresh a previous road sign.
                 lastLimit = previous && previous.kmh === limit && capturedAt > previous.at && capturedAt - previous.at < LIMIT_KEEP ?
                     { kmh: limit, at: capturedAt, since: previous.at } : null;
                 candidateLimit = { kmh: limit, at: capturedAt };
+                if (lastLimit) limitCode = 'live';
             }
             if (!leased('navigation')) return;
             if (!maneuvers || !value || !turn) {
@@ -116,12 +121,23 @@ function state(now) {
             if (!active()) return { code: 'idle', active: false };
             const age = last ? now() - last.at : Infinity;
             const limitAge = lastLimit ? now() - lastLimit.at : Infinity;
-            return { code: canCapture() ? code : front === null ? 'no-screen-event' : 'hidden', active: true,
+            return { limitCode: canCapture() ? limitCode : 'hidden', code: canCapture() ? code : front === null ? 'no-screen-event' : 'hidden', active: true,
                 eta: leased('navigation') && age >= 0 && age < KEEP ? last : null,
                 limit: leased('limit') && canCapture() && limitAge >= 0 && limitAge < LIMIT_KEEP ? lastLimit : null,
                 turn: leased('navigation') && maneuvers && canCapture() && lastTurn && now() - lastTurn.at < TURN_KEEP ? lastTurn : null };
         },
     };
+}
+
+/** The limit on Waze's own sign, with a route or without one. With a route the ETA tells the layout; without one Waze
+ * shows no ETA, so both of the sign's places are looked at and only one of them may hold a sign. A trip in miles is
+ * left out: its sign is in mph. */
+function limitIn(frame, width, height, templates, eta) {
+    if (!hasWazeDock(frame, width, height)) return { limit: null, reason: 'no-waze' };
+    if (eta && !/ (m|km)$/.test(eta.distance)) return { limit: null, reason: 'no-sign' };
+    const found = (eta ? [eta.layout] : ['fullscreen', 'dashboard'])
+        .map(layout => readSpeedLimit(frame, width, height, templates, layout)).filter(Boolean);
+    return found.length === 1 ? { limit: found[0], reason: '' } : { limit: null, reason: 'no-sign' };
 }
 
 function run() {
@@ -231,15 +247,10 @@ function run() {
                 const frame = fs.readFileSync(FRAME);
                 if (!templates) templates = model([require('./eta-atlas.json')]);
                 const eta = readEta(frame, dims[0], dims[1], templates);
-                let limit = null;
-                if (probe.wantsLimit() && hasWazeDock(frame, dims[0], dims[1])) {
-                    const layout = eta ? (/ (m|km)$/.test(eta.distance) ? eta.layout : null) :
-                        readMetricTrip(frame, dims[0], dims[1], templates) ? 'fullscreen' : null;
-                    if (layout) limit = readSpeedLimit(frame, dims[0], dims[1], templates, layout);
-                }
+                const sign = probe.wantsLimit() ? limitIn(frame, dims[0], dims[1], templates, eta) : { limit: null, reason: '' };
                 const turn = eta && probe.wantsManeuvers() ? readTurn(frame, dims[0], dims[1], templates, eta.layout) : null;
                 captureFailures = 0;
-                probe.result(token, eta, 'no-eta', turn, limit, capturedAt);
+                probe.result(token, eta, 'no-eta', turn, sign.limit, capturedAt, sign.reason);
             } catch (err) {
                 console.warn('ETA read: ' + err.message);
                 failedCapture(token, err.code === 'ENOENT' ? 'no-frame' : 'unreadable-frame');
@@ -282,4 +293,4 @@ function run() {
 }
 
 if (require.main === module) run();
-module.exports = { state, KEEP, LEASE };
+module.exports = { state, limitIn, KEEP, LEASE };

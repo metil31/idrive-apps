@@ -79,4 +79,4 @@ function demoAllowed(condition, speed) {
     return (condition === 7 || condition === 10) && Number.isFinite(speed) && speed >= 0 && speed < 0.5;
 }
 
-module.exports = { Junctions, DEMO, demoAllowed };
+module.exports = { Junctions, DEMO, demoAllowed, project };
