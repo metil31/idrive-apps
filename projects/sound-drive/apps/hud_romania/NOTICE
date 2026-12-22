@@ -3,6 +3,9 @@ Metil's HUD Apps - community project for BMW iDrive 7.
 Formatul CarPlay DestinationInfo: arefahmad/idrive7-apps, ETA Bar, MIT.
 https://github.com/arefahmad/idrive7-apps/blob/main/apps/aref_eta/eta/route.js
 
+Butoanele NAV și MAP: semnalele și comportamentul mașinii, după iDrive Buttons (shakhid), MIT.
+https://github.com/shakhid/idrive7-apps/tree/main/apps/idrive_buttons
+
 Semnalele BMW Light: documentate în Cluster Info (eroobeeroo).
 https://github.com/eroobeeroo/idrive7-cluster-info/tree/main/apps/cluster_info
 

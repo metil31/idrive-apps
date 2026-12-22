@@ -1,5 +1,7 @@
 Waze ETA — aplicație experimentală pentru iDrive 7.
 
+The HUD arrow that bends as the turn nears follows the idea of HUD Turn (https://github.com/Zakh294/bmw-sugar-apps, MIT); drawn anew.
+
 Clientul cluster-render este al lui Robert Nisipeanu, MPL-2.0.
 https://github.com/robertnisipeanu/idrive-apps
 

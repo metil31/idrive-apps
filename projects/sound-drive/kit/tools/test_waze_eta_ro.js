@@ -300,10 +300,21 @@ async function testReaderScheduling() {
     assert.strictEqual(timers.size, 0, 'an expired lease does not rearm capture');
 }
 
+function testBend() {
+    const { metres, targetBend, Bender } = require('../runtime/bend-arrow');
+    assert.deepStrictEqual(['530 m', '1.2 km', '1,5 km', 'soon'].map(metres), [530, 1200, 1500, null]);
+    assert.deepStrictEqual([900, 200, 100, 30, 0].map(d => targetBend(d, 'right')), [0, 22.5, 45, 90, 90]);
+    assert.strictEqual(targetBend(20, 'fork-left'), -32);
+    const bender = new Bender();
+    assert.strictEqual(bender.step(10, 1000), 10, 'the first picture is at its own angle');
+    assert.strictEqual(bender.step(90, 1500), 30);
+    assert.strictEqual(bender.step(90, 9000), 70, 'a pause does not make it jump');
+}
+
 async function testHud() {
     const draws = [], targets = [], commands = [], adjustments = [], dropped = [], frames = new Map(), uploads = [];
     const timers = new Set();
-    let menuTimer;
+    let menuTimer, mover = null, later = 0;
     let appImpl, acceptCondition, acceptSpeed, payload, renderer, tick, changed;
     const net = {
         createConnection(_path, onConnect) {
@@ -363,12 +374,14 @@ async function testHud() {
         './kit/car': { conditionOf: (n) => n },
         './kit/canvas': { ScaledCanvas: RecordingCanvas },
         './kit/cluster-panel': require('../runtime/cluster-panel'),
+        './kit/bend-arrow': require('../runtime/bend-arrow'),
         './kit/oem-label': recordingLabel, './kit/fade-render': { withFade: Client => Client },
         './cluster_render_client': { ClusterRender: Renderer },
     };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../apps/waze_eta_ro/main.js'), 'utf8'), {
-        require: (name) => deps[name], Buffer, setInterval(fn) {
-            if (!tick) tick = fn;
+        require: (name) => deps[name], Buffer, Date: { now: () => Date.now() + later }, setInterval(fn, ms) {
+            if (ms === 100) mover = fn;
+            else if (!tick) tick = fn;
             else menuTimer = fn;
             timers.add(fn);
             return fn;
@@ -515,6 +528,30 @@ async function testHud() {
     acceptSpeed({ speedVehicleCentreOfGravity: 0 });
     assert.strictEqual(service.preview.current().value.kind, 'lanes');
     assert.strictEqual(draws.slice(-1)[0], 'Demo 700 m');
+    menu.get('WE_TH_DEMO1')();
+    await flush();
+    acceptSpeed({ speedVehicleCentreOfGravity: 0 });
+    const road = targets[targets.length - 1], roadRef = targets.length;
+    assert.deepStrictEqual([road.target, road.iw, road.ih], ['hud', 340, 256], 'a turn is the arrow on the road');
+    assert.ok(dropped.includes(roadRef - 1), 'in place of the plain card');
+    assert.strictEqual(draws.slice(-1)[0], '450 m');
+    const middle = () => {                                        // where the arrow's ink is, left or right of the centre
+        const px = frames.get(roadRef);
+        let sum = 0, count = 0;
+        for (let y = 0; y < 120; y++) for (let x = 0; x < 340; x++) if (px[(y * 340 + x) * 4 + 3] > 200) { sum += x - 170; count++; }
+        return sum / count;
+    };
+    assert.ok(Math.abs(middle()) < 2, 'straight while the turn is far');
+    assert.strictEqual(frames.get(roadRef)[(188 * 340 + 170) * 4 + 3], 0, 'the arrow ends above its label');
+    const run = seconds => { for (let step = 0; step < seconds * 10; step++) { later += 100; mover(); } };
+    const seen = [middle()];
+    for (let part = 0; part < 4; part++) { run(3.5); acceptSpeed({ speedVehicleCentreOfGravity: 0 }); seen.push(middle()); }
+    assert.ok(seen.every((value, index) => !index || value < seen[index - 1]), 'bends to the left bit by bit: ' + seen);
+    assert.strictEqual(draws.slice(-1)[0], '0 m');
+    menu.get('WE_TH_STYLE')({ row: 1 });
+    assert.strictEqual(config.turnHudStyle, 'icon');
+    assert.strictEqual(targets[targets.length - 1].iw, 118 * 3, 'the plain icon is still there to choose');
+    assert.ok(!timers.has(mover), 'nothing is redrawn between readings any more');
     acceptSpeed({ speedVehicleCentreOfGravity: 1 });
     assert.strictEqual(service.preview.current(), null);
     onVisible('MAIN', false);
@@ -525,6 +562,7 @@ async function testHud() {
     app.emit('shutdown');
 }
 
+testBend();
 testReaderScheduling().then(testHud).then(() => {
     console.log('Waze: citire automată, sosire, viraje, poziții independente și afișare fără hartă verificate');
 }).catch((err) => { console.error(err); process.exitCode = 1; });

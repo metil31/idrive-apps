@@ -19,7 +19,7 @@ try {
 
 const { menuLanguage } = require('../runtime/menu-language');
 const [home, mediaPage, indicators, eta] = spec.screens;
-assert.deepStrictEqual(spec.screens.map(page => page.name), ['MAIN', 'HUD_MEDIA', 'HUD_IND', 'HUD_ETA']);
+assert.deepStrictEqual(spec.screens.map(page => page.name), ['MAIN', 'HUD_MEDIA', 'HUD_IND', 'HUD_ETA', 'HUD_KEYS']);
 assert.strictEqual(home.settings, true);
 assert.ok(mediaPage.items.every(row => row[1].startsWith('MR_')));
 assert.ok(!indicators.items.some(row => row[1].startsWith('HR_ETA')));

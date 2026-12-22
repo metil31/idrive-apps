@@ -12,6 +12,8 @@ const { startService } = require('./service');
 const { startService: startMedia } = require('./media-service');
 const { wireMenu } = require('./menu');
 const { wireMenu: wireMedia } = require('./media-menu');
+const { startKeys, wireKeys } = require('./carplay-keys');
+const { watchRetry } = require('./kit/watch-retry');
 
 // what each driving mode keeps of its own (Sport: the settings themselves; Comfort: its own copy)
 const PROFILE = {
@@ -46,7 +48,8 @@ mgu.run({
         hud = startService(ctx, deps);
         media = startMedia(Object.assign({}, ctx, { settings: mediaSettings(ctx.settings) }), deps);
         ctx.app.on('shutdown', preview.stop);
-        return { hud, media, preview };
+        const keys = startKeys(base, watchRetry);
+        return { hud, media, preview, keys };
     },
 
     start(ctx) {
@@ -68,6 +71,7 @@ mgu.run({
             write('text', prefix + '_DEMO_STATUS', preview && preview.current() ? t('Demo active', 'Demo activ') :
                 t('Demo requires READY and standstill', 'Demo disponibil in READY cu masina oprita'));
         };
+        wireKeys({ ui, app: ctx.app, settings: ctx.settings, language, background: background && background.keys });
         wireMenu(Object.assign({}, ctx, { settings, background: background && background.hud, language, preview, renderDemo, driveRows }));
         wireMedia(Object.assign({}, ctx, {
             background: background && background.media, settings: mediaSettings(settings), language, preview, renderDemo,

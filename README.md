@@ -14,8 +14,8 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 
 | App | Current version | Function |
 | --- | --- | --- |
-| **Metil's HUD Apps** | 0.2.11 | Turn signals, native CarPlay ETA, and now-playing information |
-| **Waze ETA iOS** | 0.3.16 | Waze ETA, turns, roundabout exit number, lane guidance and forks |
+| **Metil's HUD Apps** | 0.3.0 | Turn signals, native CarPlay ETA, now-playing information, and the NAV and MAP keys opening CarPlay |
+| **Waze ETA iOS** | 0.4.0 | Waze ETA, turns with an arrow that bends as you get closer, roundabout exit number, lane guidance and forks |
 | **Speed Limit Romania** | 1.6.0 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
 | **Cluster Logo** | 0.1.9 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones and an optional Christmas hat |
 | **Drive Temps** | 0.1.6 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
@@ -38,6 +38,8 @@ On the HUD, these apps draw in the renderer's top layer class, so a theme that b
 ## Waze ETA iOS
 
 Enable arrival and maneuvers independently for the windshield HUD and the full instrument cluster. The card can stay visible when you change the cluster view. Keep an active Waze route visible on the centre CarPlay screen. The reader samples approximately every four seconds and supports the tested 8:3 CarPlay layout. Use the built-in demos to position ETA, left and right turns, roundabouts, lanes and forks independently of Waze.
+
+On the HUD, left and right turns and forks are an arrow lying on the road: straight from 400 m, bent halfway at 100 m and at its full angle from 30 m. **Arrow** switches back to the plain icon. Roundabouts and lane guidance keep their icons. The demos drive up to the turn.
 
 Cluster ETA and maneuver cards use the dark, square label of the other apps with a soft drop shadow. Their backgrounds fit the guidance and let a little of the map colour show through. ETA renders to a 1080 × 192 texture at 4× scale and sends only the changed region when the label updates. The HUD and maneuver overlays use 3× textures. The reader schedules one capture at a time, only while an app requests data and the CarPlay capture gate permits it. Capture failures back off from 8 to 24 seconds. ETA-only mode skips maneuver OCR.
 
@@ -67,9 +69,11 @@ See [data provenance and verification](projects/speed-limit/VERIFICARE.md) for t
 
 ## Metil's HUD Apps
 
-The native iDrive menu has separate pages for **Media**, **Turn signals**, and **Native CarPlay ETA**. The native ETA uses route estimates sent directly to iDrive by compatible navigation apps. Waze ETA iOS reads the visible Waze interface separately.
+The native iDrive menu has separate pages for **Media**, **Turn signals**, **Native CarPlay ETA**, and **NAV and MAP keys**. The native ETA uses route estimates sent directly to iDrive by compatible navigation apps. Waze ETA iOS reads the visible Waze interface separately.
 
 Media shows the current song and artist on the HUD, the full instrument cluster, or both, with independent position and size. Album art is optional and depends on the source. On the cluster, the rounded background fits the title, artist and cover. On the HUD, Media remains transparent behind its text. Enable **Show song and artist** in the Media page. If the old standalone Media HUD app is still installed, turn off its display before enabling the merged one. [Credits and licenses](projects/sound-drive/apps/hud_romania/NOTICE)
+
+A short press of NAV or MAP on the controller opens CarPlay, on the app last used there, with or without a route. The BMW map may show for a moment first. Hold the key for the BMW map; a further option opens it when the key is pressed in CarPlay. Do not run it together with iDrive Buttons or Auto Drive Mode by shakhid, which do the same.
 
 Turn signals and native ETA schedule updates for the next visible change. Media reads playback status from the BMW CarPlay media service and only runs the short artwork retry timer while an album cover is pending.
 

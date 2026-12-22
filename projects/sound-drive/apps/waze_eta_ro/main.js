@@ -12,6 +12,7 @@ const { displayPreview } = require('./kit/display-preview');
 const { menuLanguage } = require('./kit/menu-language');
 const { driveProfiles } = require('./kit/drive-profile');
 const { watchRetry } = require('./kit/watch-retry');
+const { metres, bends, targetBend, Bender, drawBend } = require('./kit/bend-arrow');
 
 const SOCKET = '/run/waze-eta-reader/control.sock';
 const READER_POLL_MS = 2000;
@@ -23,11 +24,15 @@ const HUD = { x: 0, y: 0, w: 800, h: 480 };
 const PARTS = [
     { row: 'WE', enabled: 'hud', keys: ['x', 'y', 'size'], base: [220, 270], target: 'hud', w: 230, h: 46 },
     { row: 'WE_CL', enabled: 'cluster', keys: ['clusterX', 'clusterY', 'clusterSize'], base: [544, 425], target: 'panel', w: 270, h: 48 },
-    { row: 'WE_TH', enabled: 'turnHud', keys: ['turnHudX', 'turnHudY', 'turnHudSize'], base: [415, 185], target: 'hud', w: 118, h: 44, turn: true },
+    { row: 'WE_TH', enabled: 'turnHud', keys: ['turnHudX', 'turnHudY', 'turnHudSize'], base: [415, 185], target: 'hud', w: 118, h: 44, turn: true, style: 'turnHudStyle' },
     { row: 'WE_TC', enabled: 'turnCluster', keys: ['turnClusterX', 'turnClusterY', 'turnClusterSize'], base: [544, 120], target: 'panel', w: 138, h: 56, turn: true },
 ];
+// the HUD arrow that bends as the turn comes closer: its picture, and how it is redrawn
+const BEND = { w: 170, h: 128, arrow: 92, scale: 2, stepDegrees: 2, everyMs: 100, nextTurn: 60 };
+const STYLES = ['bend', 'icon'];
+const DEMO_RUN = { from: 450, ms: 14000, stay: 2500 };
 // what each driving mode keeps of its own (Sport: the settings themselves; Comfort: its own copy)
-const PROFILE = { keys: [].concat(...PARTS.map(part => [part.enabled].concat(part.keys))), enables: PARTS.map(part => part.enabled) };
+const PROFILE = { keys: [].concat(...PARTS.map(part => [part.enabled].concat(part.keys, part.style || []))), enables: PARTS.map(part => part.enabled) };
 const MOVES = { LEFT: [0, -10], RIGHT: [0, 10], UP: [1, -10], DOWN: [1, 10] };
 const STATUS = {
     idle: ['Waiting for reader', 'Asteapta cititorul'], hidden: ['Waiting for CarPlay', 'Asteapta ecranul CarPlay'],
@@ -82,9 +87,14 @@ function stepOf(settings, part) {
     return Number.isInteger(step) && SIZE[step] ? step : 3;
 }
 
+const isBending = (settings, part) => !!part.style && settings.get(part.style) !== 'icon';
+
+/** The size of a part's picture: bending says whether it is the arrow on the road or the plain card. */
+const boxOf = (part, bending) => bending ? BEND : part;
+
 function bounds(settings, part, axis) {
     if (part.row === 'WE') return axis === 0 ? [150, 650] : [40, 440];
-    const size = axis === 0 ? part.w : part.h;
+    const box = boxOf(part, isBending(settings, part)), size = axis === 0 ? box.w : box.h;
     const margin = Math.ceil(size * SIZE[stepOf(settings, part)] / 200);
     if (part.target === 'hud') {
         const extent = axis === 0 ? HUD.w : HUD.h;
@@ -100,13 +110,13 @@ function position(settings, part, axis) {
     return Number.isInteger(value) ? Math.max(min, Math.min(max, value)) : part.base[axis];
 }
 
-function placement(settings, part) {
+function placement(settings, part, bending) {
     const cluster = part.target === 'panel';
     const area = cluster ? PANEL : HUD;
     const cx = position(settings, part, 0) + (cluster ? ORIGIN.x : 0);
     const cy = position(settings, part, 1) + (cluster ? ORIGIN.y : 0);
     const scale = SIZE[stepOf(settings, part)] / 100;
-    const w = Math.round(part.w * scale), h = Math.round(part.h * scale);
+    const box = boxOf(part, bending), w = Math.round(box.w * scale), h = Math.round(box.h * scale);
     if (h < 16) return null;
     return { x: Math.max(area.x, Math.min(area.x + area.w - w, Math.round(cx - w / 2))),
         y: Math.max(area.y, Math.min(area.y + area.h - h, Math.round(cy - h / 2))), w, h };
@@ -184,6 +194,28 @@ function drawOverlay(part, value) {
     return Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength);
 }
 
+/** The arrow lying on the road; under it a label with the distance and, when Waze shows them, the lanes. */
+function drawBendCard(value, bend, distance) {
+    const { w, h, arrow, scale } = BEND, cv = new ScaledCanvas(w, h, scale);
+    cv.clear();
+    drawBend(cv, value.kind, bend, distance, w, arrow);
+    const size = 20, height = 32, top = h - height - 1;
+    const text = Math.ceil(labelWidth(cv, value.distance, size)), gap = 12;
+    const lanes = value.lanes ? Math.min(16 * value.lanes.length, w - text - 3 * gap) : 0;
+    const width = Math.min(w, text + 2 * gap + (lanes ? lanes + gap : 0)), left = (w - width) / 2;
+    labelCard(cv, left, top, width, height);
+    labelText(cv, value.distance, left + gap + text / 2, top + height / 2 + size * 0.34, size);
+    if (lanes) drawLanes(cv, value.lanes, left + 2 * gap + text + lanes / 2, top + height / 2, lanes);
+    const pixels = cv.canvas.d;
+    return Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength);
+}
+
+/** The demo drives up to the turn, stays a moment and starts again. */
+function demoDistance(ms) {
+    const at = ms % (DEMO_RUN.ms + DEMO_RUN.stay);
+    return Math.max(0, Math.round(DEMO_RUN.from * (1 - at / DEMO_RUN.ms) / 10) * 10);
+}
+
 const isClusterEta = part => part.target === 'panel' && !part.turn;
 
 function roundedDistance(dx, dy) {
@@ -246,6 +278,8 @@ function background(ctx) {
     const settings = driveProfiles(ctx, PROFILE).live;
     let data = { code: 'idle' }, pending = false, ready = false, stopped = false, leased = false;
     let client, connected = false;
+    const bender = new Bender();
+    let bent = null, moving = null, demo = null, demoAt = 0;
     const layers = new Map();
     const preview = displayPreview(signals, log, () => ready && !stopped, draw);
     const want = () => ready && PARTS.some(part => settings.get(part.enabled));
@@ -257,7 +291,27 @@ function background(ctx) {
         const old = client;
         client = null; connected = false;
         layers.clear();
+        bent = null;
+        move(false);
         if (old) old.close();
+    }
+    // the pictures between two readings of the distance: only while the arrow is still on its way to its angle
+    function move(on) {
+        if (on && moving === null) moving = setInterval(draw, BEND.everyMs);
+        if (!on && moving !== null) { clearInterval(moving); moving = null; }
+    }
+    function drawBending(layer, value, sample, now) {
+        if (sample !== demo) { demo = sample; demoAt = now; bent = null; }
+        const shown = sample ? Object.assign({}, value, { distance: demoDistance(now - demoAt) + ' m' }) : value;
+        const distance = metres(shown.distance);
+        // another turn: its arrow starts at its own angle, it does not swing back from the last one
+        if (!bent || bent.kind !== value.kind || distance !== null && bent.distance !== null && distance > bent.distance + BEND.nextTurn) bender.reset();
+        bent = { kind: value.kind, distance };
+        const target = targetBend(distance, value.kind), bend = bender.step(target, now);
+        const step = Math.round(bend / BEND.stepDegrees);
+        const key = ['bend', value.kind, shown.distance, step, JSON.stringify(value.lanes)].join(':');
+        if (layer.key !== key && client.pixels(layer.ref, null, drawBendCard(shown, step * BEND.stepDegrees, distance))) layer.key = key;
+        return !!sample || bend !== target;
     }
     function draw() {
         const now = Date.now();
@@ -277,23 +331,30 @@ function background(ctx) {
             active.connect();
         }
         if (!connected) return;
+        let busy = false;
         for (const part of PARTS) {
             const { target } = part;
             const wanted = values.has(part) && (target !== 'panel' || hasPanel(client));
-            const rect = wanted && placement(settings, part);
+            const bending = wanted && isBending(settings, part) && bends(values.get(part).kind);
+            if (wanted && part.style && !bending) bent = null;
+            const rect = wanted && placement(settings, part, bending);
             let layer = layers.get(part);
-            if (!rect) { drop(part); layer = null; }
+            if (!rect || layer && layer.bending !== bending) { drop(part); layer = null; }
             if (!rect) continue;
             const shape = JSON.stringify(rect);
             if (!layer) {
-                const scale = isClusterEta(part) ? GLASS_SCALE : TEXTURE_SCALE;
+                const scale = bending ? BEND.scale : isClusterEta(part) ? GLASS_SCALE : TEXTURE_SCALE, box = boxOf(part, bending);
                 // on the HUD the top class, over a theme's own HUD; on the cluster the overlays, as before
                 const ref = client.image(Object.assign({ target, klass: target === 'hud' ? 'alert' : 'overlay', z: (target === 'hud' ? 900 : 0) + (part.turn ? 13 : 12),
-                    iw: part.w * scale, ih: part.h * scale, sampling: 'bilinear', fps: 2, contend: 0, yield: 1 }, rect));
+                    iw: box.w * scale, ih: box.h * scale, sampling: 'bilinear', fps: bending ? 10 : 2, contend: 0, yield: 1 }, rect));
                 if (!ref) continue;
-                layers.set(part, layer = { ref, target, shape });
+                layers.set(part, layer = { ref, target, shape, bending });
             } else if (shape !== layer.shape) { client.set(layer.ref, rect); layer.shape = shape; }
             const value = values.get(part);
+            if (bending) {
+                if (drawBending(layer, value, sample && sample.part === part ? sample : null, now)) busy = true;
+                continue;
+            }
             const key = (value.demo ? 'demo:' : '') + (part.turn ? [value.kind, value.exit, value.distance, JSON.stringify(value.lanes)].join(':') : etaLabel(value));
             if (layer.key === key) continue;
             if (isClusterEta(part)) {
@@ -304,6 +365,7 @@ function background(ctx) {
                 }
             } else if (client.pixels(layer.ref, null, drawOverlay(part, value))) layer.key = key;
         }
+        move(busy);
     }
     async function refresh() {
         if (stopped || pending || !want() && !leased) return;
@@ -356,6 +418,7 @@ function start(ctx) {
         shown.set(key, value); ui[method](id, value);
     }
     const sections = PARTS.map(part => ({ part, slider: ui.comp(part.row + '_SIZE') }));
+    ui.onClick('WE_TH_STYLE', ({ row }) => { if (STYLES[row]) set('turnHudStyle', STYLES[row]); });
     for (const [index, { part, slider }] of sections.entries()) {
         const { row, enabled, keys, base } = part;
         for (const [sampleIndex, sample] of samples[index].entries()) {
@@ -397,6 +460,7 @@ function start(ctx) {
         for (const { part, slider } of sections) {
             const { row } = part, enabled = !!adjustable(part), step = stepOf(settings, part);
             show('checked', row + '_ON', !!settings.get(part.enabled));
+            if (part.style) show('selected', row + '_STYLE', isBending(settings, part) ? 0 : 1);
             show('text', row + '_POS', t('Position · ', 'Pozitie · ') + position(settings, part, 0) + ', ' + position(settings, part, 1) + ' px');
             for (const [direction, [axis, delta]] of Object.entries(MOVES)) {
                 const [min, max] = bounds(settings, part, axis), next = position(settings, part, axis) + delta;

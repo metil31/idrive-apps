@@ -1,8 +1,8 @@
 {
   "id": "hud_romania",
   "title": "Metil's HUD Apps",
-  "description": "Turn signals and CarPlay arrival on HUD, plus media on HUD and the instrument cluster.",
-  "version": "0.2.11",
+  "description": "Turn signals and CarPlay arrival on HUD, media on HUD and the instrument cluster, and the NAV and MAP keys opening CarPlay.",
+  "version": "0.3.0",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -22,9 +22,15 @@
     "de.bmw.infotainment.navigation.guiding.Guidance": {"_instances": "Main_Instance", "_optional": "Projected route provider", "guidingProvider": "rs"},
     "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
       "_instances": "CarPlayManagerInst1",
-      "_optional": "CarPlay guidance state",
+      "_optional": "CarPlay guidance state, and the NAV and MAP keys opening CarPlay",
       "projectedGuidanceActive": "rs",
-      "projectedGuidanceMetadataAvailable": "rs"
+      "projectedGuidanceMetadataAvailable": "rs",
+      "_methods": ["requestProjectedScreen"],
+      "_broadcasts": ["onScreenChange"]
+    },
+    "de.bmw.infotainment.controlelements.FrontCCU": {
+      "_optional": "The controller's NAV and MAP keys (read only)",
+      "statusPushButtonsState": "rs"
     },
     "de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer": {"_instances": "CarPlayMedia", "_optional": "CarPlay song title and artist", "currentItemMetadata": "rs", "playerState": "rs"},
     "de.bmw.infotainment.vehicle.Vehicle2": {"statusCarSpeed2": "rs"}
@@ -39,6 +45,7 @@
         ["button", "HR_OPEN_MEDIA", "Media"],
         ["button", "HR_OPEN_IND", "Turn signals"],
         ["button", "HR_OPEN_ETA", "Native CarPlay ETA"],
+        ["button", "HR_OPEN_KEYS", "NAV and MAP keys"],
         ["dropdown", "APP_LANGUAGE", "Language", ["English", "Romana"]],
         ["dropdown","DM_EDIT","Settings for",["XtraBoost","Comfort / other modes"]],
         ["dropdown","DM_COMFORT","In Comfort",["Same as XtraBoost","Own layout","Hidden"]],
@@ -113,6 +120,18 @@
         ["button", "HR_ETA_DEMO", "Demo CarPlay arrival"],
         ["dropdown", "HR_ETA_POSITION", "ETA position", ["High", "Middle", "Low"]]
       ]
+    },
+    {
+      "name": "HUD_KEYS",
+      "kind": "menu",
+      "title": "NAV and MAP keys",
+      "items": [
+        ["checkbox", "HR_KEY_NAV", "NAV opens CarPlay"],
+        ["checkbox", "HR_KEY_MAP", "MAP opens CarPlay"],
+        ["checkbox", "HR_KEY_SECOND", "Pressed in CarPlay, open the BMW map"],
+        ["text", "HR_KEY_HELP", "Hold the key for the BMW map."],
+        ["text", "HR_KEY_STATUS", "Status"]
+      ]
     }
   ],
   "settings": [
@@ -179,6 +198,9 @@
     },
     {"key":"comfortMode","label":"comfortMode","type":"string","default":"same","hidden":true},
     {"key":"comfortSetup","label":"comfortSetup","type":"string","default":"{}","hidden":true},
+    {"key": "keyNav", "label": "NAV opens CarPlay", "type": "bool", "default": true, "hidden": true},
+    {"key": "keyMap", "label": "MAP opens CarPlay", "type": "bool", "default": true, "hidden": true},
+    {"key": "keySecond", "label": "Pressed in CarPlay, open the BMW map", "type": "bool", "default": false, "hidden": true},
     {"key":"driveProfileEdit","label":"driveProfileEdit","type":"string","default":"","hidden":true}
   ],
   "config": {
@@ -189,6 +211,13 @@
       "HR_OPEN_MEDIA": ["Media"],
       "HR_OPEN_IND": ["Semnalizari"],
       "HR_OPEN_ETA": ["ETA CarPlay nativ"],
+      "HR_OPEN_KEYS": ["Butoanele NAV si MAP"],
+      "HUD_KEYS_TITLE": ["Butoanele NAV si MAP"],
+      "HR_KEY_NAV": ["NAV deschide CarPlay"],
+      "HR_KEY_MAP": ["MAP deschide CarPlay"],
+      "HR_KEY_SECOND": ["Apasat din CarPlay, deschide harta BMW"],
+      "HR_KEY_HELP": ["Tine butonul apasat pentru harta BMW."],
+      "HR_KEY_STATUS": ["Stare"],
       "HUD_MEDIA_TITLE": ["Media"],
       "HUD_IND_TITLE": ["Semnalizari"],
       "HUD_ETA_TITLE": ["ETA CarPlay nativ"],
