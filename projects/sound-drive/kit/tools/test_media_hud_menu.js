@@ -4,12 +4,11 @@ const assert = require('assert');
 const EventEmitter = require('events');
 const spec = require('../../apps/hud_romania/app.json');
 const Module = require('module');
-const mediaViewFile = require.resolve('../../apps/hud_romania/media-view');
 const load = Module._load;
 let wireMenu;
 try {
     Module._load = function (request, parent, isMain) {
-        if (request.startsWith('./kit/') && parent.filename === mediaViewFile) return require('../runtime/' + request.slice(6));
+        if (request.startsWith('./kit/')) return require('../runtime/' + request.slice(6));
         return load.call(this, request, parent, isMain);
     };
     ({ wireMenu } = require('../../apps/hud_romania/media-menu'));

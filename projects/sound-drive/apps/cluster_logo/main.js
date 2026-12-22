@@ -11,11 +11,11 @@ const { withFade } = require('./kit/fade-render');
 const ClusterRender = withFade(require('./cluster_render_client').ClusterRender);
 const { plan, draw } = require('./badge');
 const { drawOverlay, overlayPadding, hatFor, downsample } = require('./badge-overlay');
-const { Decor, LIGHTS } = require('./decor');
+const { Decor, pack, LIGHTS } = require('./decor');
 const { shineFrame, SHINE_MS, STRIPES_MS } = require('./shine');
 const { snowCap } = require('./snow-cap');
 const { indicator, CYCLE_MS } = require('./kit/indicators');
-const { drawGlow, breath, streakBox, drawStreaks, RUN_MS } = require('./boost');
+const { drawGlow, glowOnTheWay, LEAVE_MS, IGNITE_MS, breath, streakBox, drawStreaks, RUN_MS } = require('./boost');
 
 const PANEL = { w: 1920, h: 720, x: 960, y: 83 };
 const SIZES = [14, 18, 22, 26, 30, 34, 38, 44, 50, 56];
@@ -28,9 +28,9 @@ const STREAK_KEYS = ['off', 'entry', 'always'];
 const GLOW_STEP_MS = 100, STREAK_STEP_MS = 50, KEPT_PICTURES = 4;
 const SHINE_STEP_MS = 40, SHINE_AFTER_MS = 500, DECOR_STEP_MS = 100;
 // now and then: a light through the stripes, and the hat's tail swinging out
-const STRIPES_EVERY_MS = 240000, SWAY_EVERY_MS = 30000, SWAY_MS = 2600, SWAY_STEP = 0.04, QUIET_STEP_MS = 1000;
+const STRIPES_EVERY_MS = 240000, SWAY_EVERY_MS = [8000, 14000], SWAY_MS = 2600, SWAY_STEP = 0.04, QUIET_STEP_MS = 1000;
 const SIGNAL_MS = 8000;
-const LIGHT = 'de.bmw.body.Light';
+const LIGHT = 'de.bmw.body.Light', SPEED = 'de.bmw.infotainment.vehicle.Vehicle2', KMH = 0.015625;
 // what each driving mode keeps of its own: Sport's values are the settings themselves, Comfort's are its own
 const PROFILE = { keys: ['enabled', 'logo', 'x', 'y', 'size'], enables: ['enabled'] };
 
@@ -51,14 +51,12 @@ function toneOf(settings) {
     return TONE_KEYS.includes(tone) ? tone : 'medium';
 }
 
-const isBoost = settings => settings.driving() !== null && settings.profile() === 'sport';
-
 const boostLook = settings => BOOST_KEYS.includes(settings.get('boostLook')) ? settings.get('boostLook') : 'same';
 const streaksOf = settings => STREAK_KEYS.includes(settings.get('boostStreaks')) ? settings.get('boostStreaks') : 'entry';
 
 /** The tone shown: XtraBoost may have its own. */
 function shownTone(settings) {
-    const look = isBoost(settings) ? boostLook(settings) : 'same';
+    const look = settings.boost() ? boostLook(settings) : 'same';
     return look === 'same' ? toneOf(settings) : look;
 }
 
@@ -81,7 +79,8 @@ function background(ctx) {
     const models = new Set([].concat(...catalog(spec).map(item => item[3].slice(1))));
     let ready = false, client, layer, art, master, overlay, badge, hatImage, lastLook, stopped = false;
     let decor = null, shine = null, shineDue = true, wasBoost = false, wasDemo = false;
-    let quiet = null, swinging = null, stripesAt = 0, swayAt = 0;
+    let quiet = null, swinging = null, stripesAt = 0, swayAt = 0, ignited = false;
+    let speedWatch = null, kmh = 0;
     const signal = { direction: 'off', since: 0, at: 0 };
     let glow = null, streaks = null, streaksUntil = 0;
     const pictures = new Map();         // look and height -> { overlay, badge, hatImage }: a change of mode redraws nothing twice
@@ -92,6 +91,8 @@ function background(ctx) {
         clearInterval(decor.timer);
         if (!keepLayer) client.drop(decor.ref);
         decor = null;
+        if (speedWatch) speedWatch.stop();
+        speedWatch = null;
     }
 
     function dropBoost(keepLayers) {
@@ -164,7 +165,8 @@ function background(ctx) {
                     const worn = hat ? hatFor(art, h) : null, letters = downsample(master, w, h);
                     if (pictures.size >= KEPT_PICTURES) pictures.delete(pictures.keys().next().value);
                     const cap = snow ? snowCap(master, w, h, worn && hatSides(h / art.height, 50)) : null;
-                    pictures.set(name, { hatImage: worn, badge: letters, cap, overlay: drawOverlay(master, w, h, worn, letters, cap), swayed: new Map() });
+                    master = null;          // the large drawing is only for this
+                    pictures.set(name, { hatImage: worn, badge: letters, cap, overlay: drawOverlay(null, w, h, worn, letters, cap), swayed: new Map() });
                 }
                 ({ overlay, badge, hatImage } = pictures.get(name));
             }
@@ -176,7 +178,8 @@ function background(ctx) {
             const { d } = overlay;
             if (client.pixels(ref, null, Buffer.from(d.buffer, d.byteOffset, d.byteLength))) {
                 layer = { ref, look, rect };
-                stripesAt = swayAt = Date.now();
+                stripesAt = Date.now();
+                swayAt = nextSway();
                 if (!quiet) quiet = setInterval(once, QUIET_STEP_MS);
             } else {
                 client.drop(ref);
@@ -185,12 +188,14 @@ function background(ctx) {
             client.set(layer.ref, rect);
             layer.rect = rect;
         }
-        const boost = isBoost(settings), previewing = !!demo.current();
+        const boost = settings.boost(), previewing = !!demo.current();
         if (boost && !wasBoost || previewing && !wasDemo) { shineDue = true; streaksUntil = Date.now() + SHINE_AFTER_MS + RUN_MS; }
         wasBoost = boost; wasDemo = previewing;
         if (layer && shineDue) {
             shineDue = false;
-            if (settings.get('shine') !== false) startShine(pad);
+            // the first XtraBoost of a drive starts at the stripes
+            const first = boost && !ignited && settings.get('boostGlow') !== false;
+            if (settings.get('shine') !== false) startShine(pad, first, first ? SHINE_AFTER_MS : undefined);
         }
         updateBoost(x, y, h, look, boost);
         updateDecor(x, y, w, h, hat);
@@ -199,28 +204,43 @@ function background(ctx) {
     // XtraBoost: the red glow breathes by its opacity alone, one picture for all of it; the streaks are drawn as they run
     function updateBoost(x, y, h, look, boost) {
         const name = look + '|' + h, now = Date.now();
-        if (glow && (glow.name !== name || !boost || settings.get('boostGlow') === false) || streaks && streaks.h !== h) dropBoost();
-        if (!layer || !boost) { dropBoost(); return; }
+        const wants = boost && settings.get('boostGlow') !== false;
+        if (!layer || glow && (glow.h !== h || wants && (glow.leaving || glow.name !== name)) || streaks && streaks.h !== h) dropBoost();
+        if (!layer) return;
+        if (glow && !wants && !glow.leaving) leaveGlow();
         const at = box => ({ x: x + box.x, y: y + box.y, w: box.w, h: box.h });
         const follow = effect => {
             const rect = at(effect.box);
             if (rect.x !== effect.rect.x || rect.y !== effect.rect.y) { client.set(effect.ref, rect); effect.rect = rect; }
         };
         if (glow) follow(glow);
-        else if (settings.get('boostGlow') !== false) {
+        else if (wants) {
             const picture = pictures.get(name) || { badge, hatImage };
             const box = picture.glow || (picture.glow = drawGlow(picture.badge, picture.hatImage, picture.cap)), rect = at(box), { image } = box;
             const ref = client.image(Object.assign({ target: 'panel', klass: 'overlay', z: 13, iw: image.w, ih: image.h,
                 sampling: 'bilinear', contend: 0, yield: 1 }, rect));
             if (ref && client.pixels(ref, null, Buffer.from(image.d.buffer, image.d.byteOffset, image.d.byteLength))) {
-                const from = now + SHINE_AFTER_MS;
-                glow = { ref, name, box, rect, timer: setInterval(() => {
-                    // the fade in ends at full brightness: the breath starts there
-                    if (client && client.ready && Date.now() >= from) client.set(ref, { opacity: Math.round(100 * breath(Date.now() - from + 1300)) / 100 });
-                }, GLOW_STEP_MS) };
+                const from = now + SHINE_AFTER_MS + (ignited ? 0 : IGNITE_MS), lit = { ref, name, h, box, rect, level: 1 };
+                glow = lit;
+                const breathe = () => setInterval(() => {
+                    // it comes in at full brightness: the breath starts there
+                    const at = Date.now() - from;
+                    if (!client || !client.ready || at < 0) return;
+                    lit.level = breath(at + 1300);
+                    client.set(ref, { opacity: Math.round(100 * lit.level) / 100 });
+                }, GLOW_STEP_MS);
+                if (ignited) lit.timer = breathe();
+                else {
+                    ignited = true;
+                    client.pixels(ref, null, glowOnTheWay(box, 'ignite', 0, 0));
+                    travel(lit, 'ignite', now + SHINE_AFTER_MS, IGNITE_MS, () => {
+                        client.pixels(ref, null, Buffer.from(image.d.buffer, image.d.byteOffset, image.d.byteLength));
+                        lit.timer = breathe();
+                    });
+                }
             } else if (ref) client.drop(ref);
         }
-        const mode = streaksOf(settings), wanted = mode === 'always' || mode === 'entry' && now < streaksUntil;
+        const mode = streaksOf(settings), wanted = boost && (mode === 'always' || mode === 'entry' && now < streaksUntil);
         if (streaks && !wanted) { clearInterval(streaks.timer); client.drop(streaks.ref); streaks = null; }
         if (streaks) { follow(streaks); return; }
         if (!wanted) return;
@@ -239,6 +259,25 @@ function background(ctx) {
         run();
     }
 
+    /** The glow on its way in or out, picture by picture; done when it is there. */
+    function travel(lit, way, from, length, done) {
+        clearInterval(lit.timer);
+        lit.timer = setInterval(() => {
+            const part = (Date.now() - from) / length;
+            if (!client || !client.ready || part < 0) return;
+            if (part >= 1) { clearInterval(lit.timer); done(); return; }
+            client.pixels(lit.ref, null, glowOnTheWay(lit.box, way, part, Date.now()));
+        }, SHINE_STEP_MS);
+    }
+
+    function leaveGlow() {
+        const lit = glow;
+        lit.leaving = true;
+        travel(lit, 'leave', Date.now(), LEAVE_MS, () => { client.drop(lit.ref); if (glow === lit) glow = null; });
+    }
+
+    const nextSway = () => Date.now() + SWAY_EVERY_MS[0] + Math.random() * (SWAY_EVERY_MS[1] - SWAY_EVERY_MS[0]);
+
     /** Where the hat stands: up to its pompom for what falls, up to its brim for what lies on the letters. */
     const hatSides = (unit, reach = 72) => ({ left: (art.hatX - 48) * unit, right: (art.hatX + reach) * unit });
 
@@ -249,24 +288,20 @@ function background(ctx) {
         if (settings.get('shine') !== false && at - stripesAt >= STRIPES_EVERY_MS) {
             stripesAt = at;
             startShine(overlayPadding(badge.h), true);
-        } else if (hatImage && pictures.has(name) && at - swayAt >= SWAY_EVERY_MS) {
-            swayAt = at;
+        } else if (hatImage && pictures.has(name) && at >= swayAt) {
+            swayAt = nextSway();
             startSway(pictures.get(name));
         }
     }
 
     // the hat's tail: its own corner of the badge's picture, drawn again over the same picture without the hat
     function startSway(picture) {
-        const { ref } = layer, from = Date.now(), { h } = picture.badge, pad = overlayPadding(h), { image, x, y } = picture.hatImage;
-        const area = { x: pad + x, y: pad + y - 2, w: image.w + 4, h: image.h + 2 }, whole = picture.overlay;
+        const { ref } = layer, from = Date.now(), { h } = picture.badge, { area, d } = picture.overlay.bare;
         let last = 0;
         const draw = angle => {
             if (!picture.swayed.has(angle)) {
                 const part = new Canvas(area.w, area.h), hat = angle ? hatFor(art, h, angle * SWAY_STEP) : picture.hatImage;
-                for (let row = 0; row < area.h; row++) {
-                    const start = ((area.y + row) * whole.w + area.x) * 4;
-                    part.d.set(whole.bare.subarray(start, start + area.w * 4), row * area.w * 4);
-                }
+                part.d.set(d);
                 part.blit(hat.image, 0, 2);
                 picture.swayed.set(angle, Buffer.from(part.d.buffer, part.d.byteOffset, part.d.byteLength));
             }
@@ -282,7 +317,7 @@ function background(ctx) {
     }
 
     // the band of light: at the start, on going into XtraBoost and in the preview
-    function startShine(pad, stripes = false) {
+    function startShine(pad, stripes = false, after = stripes ? 0 : SHINE_AFTER_MS) {
         stopShine();
         stopSway();
         const length = stripes ? STRIPES_MS : SHINE_MS;
@@ -296,7 +331,7 @@ function background(ctx) {
                 const sent = client.pixels(ref, [area], shineFrame(overlay, badge, hatImage, pad, last ? 1 : part, last ? 0 : 0.8, stripes));
                 if (last && sent) stopShine();
             }, SHINE_STEP_MS);
-        }, stripes ? 0 : SHINE_AFTER_MS);
+        }, after);
     }
 
     function updateDecor(x, y, w, h, hat) {
@@ -313,10 +348,17 @@ function background(ctx) {
             if (!ref) return;
             const show = () => {
                 if (!client || !client.ready) return;
-                const { d } = drawing.frame(Date.now(), lights ? signalling() : null);
-                client.pixels(ref, null, Buffer.from(d.buffer, d.byteOffset, d.byteLength));
+                const { canvas, areas } = drawing.frame(Date.now(), { signal: lights ? signalling() : null, kmh, red: glow && !glow.leaving ? glow.level : 0 });
+                if (areas) { if (areas.length) client.pixels(ref, areas, pack(canvas, areas)); }
+                else client.pixels(ref, null, Buffer.from(canvas.d.buffer, canvas.d.byteOffset, canvas.d.byteLength));
             };
             decor = { key, ref, rect, box: drawing.box, timer: setInterval(show, DECOR_STEP_MS) };
+            // the snow goes by the car's speed
+            kmh = 0;
+            if (snow) speedWatch = watchRetry(signals, SPEED, '1', { statusCarSpeed2: value => {
+                const raw = Number(value && value.speedVehicleCentreOfGravity);
+                kmh = raw >= 0 && raw < 65000 ? raw * KMH : 0;
+            } }, log);
             show();
             return;
         }
@@ -338,6 +380,7 @@ function background(ctx) {
     function updateReady(value) {
         if (ready === value) return;
         ready = value;
+        ignited = false;
         if (!ready) demo.stop();
         refresh();
     }

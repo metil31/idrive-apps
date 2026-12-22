@@ -23,7 +23,9 @@ function readCover(file) {
 }
 
 class AlbumArt {
-    constructor(load = readCover, decode = null, now = Date.now) {
+    /** keep: what to hold on to of a decoded cover, instead of the whole picture */
+    constructor(load = readCover, decode = null, now = Date.now, keep = image => image) {
+        this.keep = keep;
         this.load = load;
         this.decode = decode;
         this.now = now;
@@ -53,7 +55,7 @@ class AlbumArt {
             if (!data || slot !== this.current) return;
             if (this.last && this.last.file === file && this.last.song !== song && this.last.stamp === data.stamp) return;
             const decode = this.decode || require('./jpeg_decoder');
-            slot.image = decode(data.bytes, { useTArray: true, maxMemoryUsageInMB: 32, maxResolutionInMP: 2 });
+            slot.image = this.keep(decode(data.bytes, { useTArray: true, maxMemoryUsageInMB: 32, maxResolutionInMP: 2 }));
             this.last = { file, song, stamp: data.stamp };
         }).catch(() => {}).then(() => {
             slot.pending = false;

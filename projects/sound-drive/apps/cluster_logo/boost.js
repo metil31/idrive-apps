@@ -1,7 +1,7 @@
 'use strict';
 
 const { Canvas } = require('./kit/canvas');
-const { blurMask } = require('./badge-overlay');
+const { blurMask } = require('./blur');
 
 /**
  * boost.js - what the badge gets in XtraBoost: a red glow round its letters, in a picture over the badge's with the
@@ -11,6 +11,7 @@ const GLOW = [238, 36, 44], GLOW_PAD = 0.6;
 const BREATH_MS = 2600, BREATH_LOW = 0.45;
 const COLORS = [[90, 170, 240], [68, 102, 200], [238, 67, 82]];
 const LINES = 9, LONGEST = 1.7, SLANT = 0.58;
+const LEAVE_MS = 900, IGNITE_MS = 1300;
 const RUN_MS = 1500, RUNS_PER_SECOND = 1.1;
 const fraction = value => value - Math.floor(value);
 
@@ -30,6 +31,30 @@ function drawGlow(badge, hat, snow) {
         canvas.d[at * 4 + 3] = Math.round(255 * strength);
     }
     return { image: canvas, x: -pad, y: -pad, w: 2 * w, h: 2 * tall };
+}
+
+/**
+ * The glow on its way: 'leave', drawn back from the right end to the left, or 'ignite', catching fire at the stripes and
+ * running to the right behind a hot front. part 0 to 1.
+ */
+function glowOnTheWay({ image }, way, part, ms) {
+    const { w, h, d } = image, out = Buffer.alloc(w * h * 4), leaving = way === 'leave';
+    const front = leaving ? (1 - 1.25 * part) * w : (1.4 * part - 0.12) * w, soft = (leaving ? 0.22 : 0.16) * w;
+    for (let x = 0; x < w; x++) {
+        const reach = Math.max(0, Math.min(1, (front - x) / soft + (leaving ? 1 : 0)));
+        const away = (x - front + (leaving ? -0.1 : 0.05) * w) / ((leaving ? 0.05 : 0.07) * w);
+        const flame = leaving ? 0 : 0.75 + 0.25 * Math.sin(ms / 31 + x * 0.55) * Math.sin(ms / 47 + x * 0.21);
+        const hot = Math.exp(-away * away) * (leaving ? 0.5 * reach : flame), strength = leaving ? Math.min(1, reach + hot) : reach + 1.1 * hot;
+        if (strength < 0.01) continue;
+        const mix = leaving ? 0 : Math.min(1, hot * 1.1), color = [GLOW[0] + (255 - GLOW[0]) * mix, GLOW[1] + (196 - GLOW[1]) * mix, GLOW[2] + (110 - GLOW[2]) * mix];
+        for (let y = 0; y < h; y++) {
+            const at = (y * w + x) * 4;
+            if (!d[at + 3]) continue;
+            out[at] = color[0]; out[at + 1] = color[1]; out[at + 2] = color[2];
+            out[at + 3] = Math.min(255, d[at + 3] * strength);
+        }
+    }
+    return out;
 }
 
 /** How bright the glow is at a moment: a slow breath. */
@@ -56,4 +81,4 @@ function drawStreaks(h, ms, strength) {
     return canvas;
 }
 
-module.exports = { drawGlow, breath, streakBox, drawStreaks, RUN_MS };
+module.exports = { drawGlow, glowOnTheWay, LEAVE_MS, IGNITE_MS, breath, streakBox, drawStreaks, RUN_MS };

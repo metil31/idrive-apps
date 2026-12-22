@@ -1,11 +1,10 @@
 'use strict';
 
 /**
- * cover-color.js - what the song's card takes from the album cover, worked out once per picture: the cover made small
+ * cover-color.js - what the song's card takes from the album cover, worked out once per song: the cover made small
  * and its liveliest colour, bright enough for a thin line. A cover without colours gives the labels' grey.
  */
 const SIDE = 96, GREY = [163, 173, 178], BRIGHT = 215;
-const known = new WeakMap();
 
 /** The middle square of a picture, each pixel the mean of those it stands for. */
 function shrink({ data, width, height }) {
@@ -43,11 +42,8 @@ function liveliest({ data }) {
 }
 
 function coverLook(image) {
-    if (!known.has(image)) {
-        const small = shrink(image);
-        known.set(image, { small, color: liveliest(small) });
-    }
-    return known.get(image);
+    const small = shrink(image);
+    return { small, color: liveliest(small) };
 }
 
 module.exports = { coverLook, GREY };

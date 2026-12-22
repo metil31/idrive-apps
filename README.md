@@ -14,10 +14,10 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 
 | App | Current version | Function |
 | --- | --- | --- |
-| **Metil's HUD Apps** | 0.4.0 | Turn signals, native CarPlay ETA, now-playing information, and the NAV and MAP keys opening CarPlay |
+| **Metil's HUD Apps** | 0.5.0 | Turn signals, native CarPlay ETA, now-playing information, and the NAV and MAP keys opening CarPlay |
 | **Waze ETA iOS** | 0.5.0 | Waze ETA, turns with an arrow that bends as you get closer, roundabout exit number, lane guidance and forks |
 | **Speed Limit Romania** | 1.7.0 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
-| **Cluster Logo** | 0.4.0 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, a light sweep, a glow and streaks in XtraBoost, and optional Christmas hat, snow and lights |
+| **Cluster Logo** | 0.5.0 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, a light sweep, a glow and streaks in XtraBoost, and optional Christmas hat, snow and lights |
 | **Drive Temps** | 0.2.0 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
 | **Nav Data Test** | 0.2.0 | Temporary: shows whether the phone's navigation app sends turns to the car. Reads only |
@@ -73,11 +73,11 @@ See [data provenance and verification](projects/speed-limit/VERIFICARE.md) for t
 
 The native iDrive menu has separate pages for **Media**, **Turn signals**, **Native CarPlay ETA**, and **NAV and MAP keys**. The native ETA uses route estimates sent directly to iDrive by compatible navigation apps. Waze ETA iOS reads the visible Waze interface separately.
 
-Media shows the current song and artist on the HUD, the full instrument cluster, or both, with independent position and size. Album art is optional and depends on the source. On the cluster, the rounded background fits the title, artist and cover. On the HUD, Media has only a faint breath of the cover's colour behind its text. A thin line under the song takes the cover's colour and shows how much of it has played, when CarPlay sends the times. Titles too long for the card roll through once, rest and go again; a new song comes in as the old one leaves. **Line and background in the cover's colour** switches both off. Enable **Show song and artist** in the Media page. If the old standalone Media HUD app is still installed, turn off its display before enabling the merged one. [Credits and licenses](projects/sound-drive/apps/hud_romania/NOTICE)
+Media shows the current song and artist on the HUD, the full instrument cluster, or both, with independent position and size. Album art is optional and depends on the source. Both show the same picture, with only a faint breath of the cover's colour behind the text; the cluster adds a fine shadow under the letters. A thin line under the song takes the cover's colour and shows how much of it has played, when CarPlay sends the times. Titles too long for the card roll through once, rest and go again. When the song changes, the line runs empty, the old song leaves and the new one comes in. In XtraBoost the line turns to the three M colours. **Line and background in the cover's colour** switches both off. Enable **Show song and artist** in the Media page. If the old standalone Media HUD app is still installed, turn off its display before enabling the merged one. [Credits and licenses](projects/sound-drive/apps/hud_romania/NOTICE)
 
 A short press of NAV or MAP on the controller opens CarPlay, on the app last used there, with or without a route. The BMW map may show for a moment first. Hold the key for the BMW map; a further option opens it when the key is pressed in CarPlay. Do not run it together with iDrive Buttons or Auto Drive Mode by shakhid, which do the same.
 
-The turn signals fill from the tail to the tip. The hazards are red and swell on both sides together. In XtraBoost a turn signal trails streaks in the M colours, with a switch of its own.
+The turn signals fill from the tail to the tip. When the signal is cancelled, the arrow slides off to its side. The hazards are red and swell on both sides together. In XtraBoost a turn signal trails streaks in the M colours, with a switch of its own.
 
 Turn signals and native ETA schedule updates for the next visible change. Media reads playback status from the BMW CarPlay media service and only runs the short artwork retry timer while an album cover is pending.
 
@@ -87,7 +87,7 @@ Select an emblem from **BMW M**, **M Performance**, **Electric M**, or **Custom*
 
 Choose **Preview logo** while stationary in READY to position the selected badge. Use the four direction buttons for 10 px steps, the size slider for heights from 14 to 56 px, or **Default position** to move it back to the top center. The preview ends when the vehicle moves, you leave the menu, or after 90 seconds. Enable **Show on cluster** to display the saved badge in READY. The live overlay starts switched off. [Badge references and credits](projects/sound-drive/apps/cluster_logo/NOTICE)
 
-**Letters** picks one of three silver tones or Shadowline, dark letters with the stripes in colour. In XtraBoost any badge, with or without the Christmas decor, gets a red glow that breathes slowly and speed streaks on its left side, on entry or all the time; **Letters in XtraBoost** can also turn it Shadowline. A band of light runs once over it when it appears and on going into XtraBoost. About every four minutes a light climbs through the coloured stripes. The Christmas hat, the snow and the lights each have a switch and stay as you leave them. The hat's tail swings now and then, the snow also lies on the letters, and the lights blink amber on the side the car indicates; the lights come mixed, in the M colours, warm white or cold white.
+**Letters** picks one of three silver tones or Shadowline, dark letters with the stripes in colour. In XtraBoost any badge, with or without the Christmas decor, gets a red glow that breathes slowly and speed streaks on its left side, on entry or all the time; **Letters in XtraBoost** can also turn it Shadowline. On the first XtraBoost of a drive the light climbs the stripes and the glow catches fire from them to the right; on leaving XtraBoost the glow draws back from right to left. A band of light runs once over it when it appears and on going into XtraBoost. About every four minutes a light climbs through the coloured stripes. The Christmas hat, the snow and the lights each have a switch and stay as you leave them. The hat's tail swings every 8 to 14 seconds. The snow also lies on the letters; the flakes fall straight down at a standstill, drive by faster as the speed rises, and take on the red of the glow in XtraBoost. The lights blink amber on the side the car indicates, and about once a minute one lamp flickers; the lights come mixed, in the M colours, warm white or cold white.
 
 ## Drive Temps
 

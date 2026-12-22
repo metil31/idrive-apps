@@ -92,7 +92,7 @@ function driveProfiles(ctx, options) {
             item: key => base.item ? base.item(key) : undefined,
             onChange: fn => { listeners.push(fn); },
             profile: profileOf,
-            driving: () => drive,           // null until the car has said it
+            boost: () => drive !== null && profileOf() === 'sport',         // not before the car has said it
             hidden: () => comfort() && comfortMode() === 'hide',
         };
     }

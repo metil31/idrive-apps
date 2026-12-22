@@ -1,5 +1,11 @@
 'use strict';
 
+// the app's own modules require the kit as ./kit/... (where the build puts it): point those at the runtime here
+const Module = require('module'), loadModule = Module._load;
+Module._load = function (request, parent, isMain) {
+    return loadModule.call(this, request.startsWith('./kit/') ? require('path').join(__dirname, '../runtime', request.slice(6)) : request, parent, isMain);
+};
+
 const assert = require('assert');
 const EventEmitter = require('events');
 const fs = require('fs');
@@ -24,7 +30,16 @@ vm.runInNewContext(fs.readFileSync(mediaServicePath, 'utf8'), {
     },
 });
 const { startService } = mediaService.exports;
-const { fitText, drawTrack } = mediaView.exports;
+const card = require('../../apps/hud_romania/song-card');
+const { fitText } = card;
+/** The whole card, as the output puts it together. */
+function drawTrack(cv, track, cover, look = {}) {
+    const plan = card.planCard(track, !!cover);
+    card.paintGround(cv, plan, cover, look);
+    card.paintTitle(cv, plan, Number.isFinite(look.scroll) && plan.long ? card.titleStrip(cv, plan, look) : null, Number.isFinite(look.scroll) ? look.scroll : null, look);
+    card.paintLine(cv, plan, look.part === undefined ? null : look.part, look);
+    return plan;
+}
 const { AlbumArt } = require('../../apps/hud_romania/album-art');
 
 const song = { title: 'Și dacă', artist: 'Țapinarii' };
@@ -36,7 +51,7 @@ assert.deepStrictEqual(decodeTrack(metadata), song);
 assert.deepStrictEqual(decodeTrack({ value: { TITLE: song.title, ARTIST: song.artist } }), song);
 assert.strictEqual(decodeTrack([{ key: 'ALBUM', value: 'Album' }]), null);
 const cv = new Canvas(410, 56), style = { font: 'bold', literal: true };
-const fit = fitText(cv, song.title.repeat(12), 18, 394, style);
+const fit = fitText(song.title.repeat(12), 18, 394, style);
 assert.ok(fit.endsWith('...') && cv.textWidth(fit, 18, style) <= 394);
 
 async function verify() {
@@ -55,17 +70,15 @@ async function verify() {
     const artCanvas = new Canvas(410, 56).clear();
     drawTrack(artCanvas, trackWithCover, image);
     assert.ok(artCanvas.d.some((pixel, i, data) => i % 4 === 0 && pixel === 180 && data[i + 1] === 32));
-    const narrow = new Canvas(200, 56);
-    const labels = [];
-    narrow.text = (...args) => { labels.push(args); };
     const long = { title: song.title.repeat(20), artist: song.artist.repeat(20) };
-    drawTrack(narrow, long, image);
-    assert.strictEqual(labels.length, 2);
-    for (const [label, x, , size, , options] of labels) {
-        assert.ok(label.endsWith('...') && x + narrow.textWidth(label, size, options) <= 200);
-    }
-    const cardCanvas = new Canvas(250, 68).clear();
-    drawTrack(cardCanvas, song, image, true);
+    const wide = card.planCard(long, true), brief = card.planCard({ title: 'Hi', artist: 'X' }, true);
+    assert.ok(wide.long && wide.title.endsWith('...') && wide.artist.endsWith('...') && wide.x + wide.width <= 200 && wide.left >= 0);
+    assert.ok(!brief.long && brief.width < 30 && Math.abs(brief.left + brief.x + brief.width - 200) < 1, 'a short one stands in the middle');
+    // the same card on both, clear all round; the cluster's has a fine shadow under the text
+    const shades = [false, true].map(shade => { const c = new ScaledCanvas(200, 56, 2).clear(); drawTrack(c, song, image, { shade }); return c.canvas.d; });
+    const dark = d => { let n = 0; for (let at = 0; at < d.length; at += 4) if (d[at + 3] > 40 && d[at] < 60 && d[at + 1] < 25) n++; return n; };
+    assert.ok(dark(shades[0]) === 0 && dark(shades[1]) > 200);
+    assert.ok(shades.every(d => d[(3 * 400 + 200) * 4 + 3] === 0), 'no card and no edges behind it');
     // the cover's colour: its liveliest hue; a grey cover gives the labels' grey
     const { coverLook, GREY } = require('../../apps/hud_romania/cover-color');
     const pixels = Buffer.alloc(200 * 200 * 4, 255);
@@ -77,42 +90,17 @@ async function verify() {
     assert.ok(half.color[2] === 215 && half.color[0] < 60 && half.small.width === 96, String(half.color));
     assert.strictEqual(coverLook({ data: Buffer.alloc(400, 128), width: 10, height: 10 }).color, GREY);
     const tinted = new Canvas(200, 56).clear();
-    drawTrack(tinted, song, image, false, { color: [40, 90, 215], tint: [40, 90, 215], part: 0.5 });
+    drawTrack(tinted, song, image, { color: [40, 90, 215], tint: [40, 90, 215], part: 0.5 });
     const behind = tinted.d[(5 * 200 + 100) * 4 + 3];
     assert.ok(behind > 0 && behind <= 20, 'only a breath of colour on the HUD: ' + behind);
     // a long title waits, rolls once round, rests
     const { rollAt } = mediaView.exports;
     assert.deepStrictEqual([rollAt(1000, 360), rollAt(2000, 360), rollAt(7000, 360), rollAt(13000, 360)], [null, 0, 200, null]);
-    const rolled = [0, 120].map(scroll => { const c = new Canvas(200, 56).clear(); drawTrack(c, long, image, false, { scroll }); return Buffer.from(c.d); });
+    // the line: the cover's colour, the three stripes in XtraBoost
+    const lines = [0, 1].map(boost => { const c = new Canvas(200, 56).clear(), plan = drawTrack(c, song, image, { color: [40, 90, 215], part: 1, boost }); return [0.1, 0.5, 0.9].map(u => c.d[(54 * 200 + Math.floor(plan.x + plan.width * u)) * 4]); });
+    assert.deepStrictEqual(lines, [[40, 40, 40], [90, 68, 238]]);
+    const rolled = [0, 120].map(scroll => { const c = new Canvas(200, 56).clear(); drawTrack(c, long, image, { scroll }); return Buffer.from(c.d); });
     assert.ok(!rolled[0].equals(rolled[1]));
-    const hasBackground = (bytes) => bytes.some((value, i) =>
-        i % 4 === 0 && value === 20 && bytes[i + 1] === 22 && bytes[i + 2] === 23 && bytes[i + 3] === 236);
-    assert.ok(hasBackground(cardCanvas.d) && cardCanvas.d[3] === 0, 'map card has a translucent centre and clear corners');
-    assert.strictEqual(cardCanvas.d[(5 * 250 + 125) * 4 + 3], 236, 'card extends above the cover');
-    assert.strictEqual(cardCanvas.d[(62 * 250 + 125) * 4 + 3], 236, 'card extends below the cover');
-    function rowWidth(canvas, y) {
-        let count = 0;
-        for (let x = 0; x < canvas.w; x++) if (canvas.d[(y * canvas.w + x) * 4 + 3]) count++;
-        return count;
-    }
-    const shortTrack = { title: 'Hi', artist: 'X' };
-    const shortCard = new Canvas(250, 68).clear(), noCover = new Canvas(250, 68).clear();
-    drawTrack(shortCard, shortTrack, image, true);
-    drawTrack(noCover, shortTrack, null, true);
-    const mid = rowWidth(shortCard, 34);
-    assert.ok(rowWidth(noCover, 34) < mid && mid < rowWidth(cardCanvas, 34),
-        'the background fits the track length and appears wider when it has a cover');
-    assert.strictEqual(rowWidth(shortCard, 5), mid, 'the card has square corners');
-    assert.ok(mid < 100, 'a short title and cover use less than half the map texture');
-    const labelsOnBoard = [];
-    cardCanvas.text = (...args) => { labelsOnBoard.push(args); };
-    drawTrack(cardCanvas, long, image, true);
-    assert.strictEqual(labelsOnBoard.length, 2);
-    for (const [label, x, , size, , options] of labelsOnBoard) {
-        assert.ok(label.endsWith('...') && x + cardCanvas.textWidth(label, size, options) <= 222,
-            'long board lines leave room for the cover and end padding');
-    }
-    assert.ok(!hasBackground(artCanvas.d), 'the windshield texture stays transparent behind the text');
     assert.strictEqual(art.get(Object.assign({}, trackWithCover, { title: 'Altă melodie' }), true), null);
     await new Promise((resolve) => setImmediate(resolve));
     assert.strictEqual(art.get(Object.assign({}, trackWithCover, { title: 'Altă melodie' }), true), null);
@@ -122,7 +110,7 @@ async function verify() {
     class Renderer extends EventEmitter {
         constructor() {
             super();
-            this.frames = [];
+            this.frames = []; this.pictures = {}; this.sent = [];
             this.specs = [];
             this.removed = [];
             this.targets = 'map:1088x480,panel:1920x720,hud:800x480';
@@ -130,7 +118,17 @@ async function verify() {
         }
         connect() { this.emit('ready'); }
         image(spec) { this.spec = spec; this.specs.push(spec); return this.specs.length; }
-        pixels(ref, rects, bytes) { this.frames.push(bytes); return true; }
+        // keeps each layer's picture, as the client does, and notes how much was sent
+        pixels(ref, rects, bytes) {
+            const { iw, ih } = this.specs[ref - 1], whole = rects ? Buffer.from(this.pictures[ref]) : Buffer.from(bytes);
+            let from = 0;
+            for (const { x, y, w, h } of rects || []) for (let row = y; row < y + h; row++, from += w * 4) bytes.copy(whole, (row * iw + x) * 4, from, from + w * 4);
+            assert.strictEqual(whole.length, iw * ih * 4);
+            this.pictures[ref] = whole;
+            this.sent.push(bytes.length);
+            this.frames.push(whole);
+            return true;
+        }
         set(ref, change) { this.change = change; }
         drop(ref) { this.removed.push(ref); this.dropped = true; }
         close() { this.closed = true; }
@@ -170,26 +168,30 @@ async function verify() {
         changed();
         assert.deepStrictEqual({ ...cr.change }, { x: 180, y: 172, w: 200, h: 56 });
         assert.strictEqual(cr.frames.length, 1, 'changing position reuses the pixels');
-        // another song: the old one goes out first, then the new one comes in from the side
-        player.currentItemMetadata({ title: 'Altă melodie', artist: 'Alt artist' });
-        assert.strictEqual(cr.frames.length, 1);
-        clock += 130; changed();
-        assert.ok(cr.change.opacity > 0.3 && cr.change.opacity < 0.7 && cr.frames.length === 1);
-        clock += 200; changed();
-        const first = cr.frames.length;
-        assert.ok(first === 2 && cr.change.opacity === 0);
-        clock += 200; changed(); clock += 400; changed();
-        assert.ok(cr.change.opacity === 1 && cr.frames.length === 4 && !cr.frames[1].equals(cr.frames[3]), 'and settles in its place');
         // the line: whole without times, then as far as the song has played, by our own clock between the car's reports
-        const white = frame => { let n = 0; for (let x = 0; x < 200; x++) if (frame[(54 * 200 + x) * 4 + 3] === 255) n++; return n; };
-        const whole = white(cr.frames[3]);
+        const last = () => cr.frames[cr.frames.length - 1];
+        const played = () => { const d = last(); let n = 0; for (let x = 0; x < 200; x++) if (d[(54 * 200 + x) * 4 + 3] === 255) n++; return n; };
+        const whole = played();
         player.currentItemTime({ elapsed: 50000, total: 200000 });
-        const quarter = white(cr.frames[4]);
+        const quarter = played();
+        assert.ok(cr.sent[cr.sent.length - 1] === 200 * 3 * 4, 'only the line is sent');
         clock += 50000; changed();
-        const half = white(cr.frames[5]);
-        assert.ok(whole > 60 && Math.abs(quarter / whole - 0.25) < 0.04 && Math.abs(half / whole - 0.5) < 0.04, [whole, quarter, half].join());
+        assert.ok(whole > 40 && Math.abs(quarter / whole - 0.25) < 0.05 && Math.abs(played() / whole - 0.5) < 0.05, [whole, quarter, played()].join());
+        // another song: the line runs empty, the old one goes, the new one comes in from the side with its line at the start
+        player.currentItemMetadata({ title: 'Altă melodie', artist: 'Alt artist' });
+        cr.change = null;
+        clock += 150; changed();
+        assert.ok(cr.change === null && played() > 0 && played() < whole * 0.4);
+        clock += 250; changed();
+        assert.ok(cr.change.opacity > 0.2 && cr.change.opacity < 0.9 && played() === 0);
+        clock += 200; changed();
+        assert.strictEqual(cr.change.opacity, 0);
+        clock += 200; changed();
+        const coming = last();
+        clock += 400; changed();
+        assert.ok(cr.change.opacity === 1 && !coming.equals(last()) && played() === 0, 'and settles in its place');
         player.currentItemTime({ currentItemTime: { elapsed: 4294967295, total: 4294967295 } });
-        assert.strictEqual(white(cr.frames[6]), whole, 'a song still loading has no time');
+        assert.ok(played() > 40, 'a source without times has a whole line');
         cr.change = null;
         values.hudSize = 150;
         changed();
@@ -197,19 +199,17 @@ async function verify() {
         values.show = 'both';
         changed();
         assert.ok(!cr.asked, 'media never polls the map status');
-        assert.deepStrictEqual([cr.spec.target, cr.spec.x, cr.spec.y], ['panel', 835, 171]);
-        assert.deepStrictEqual([cr.spec.iw, cr.spec.ih, cr.spec.sampling], [500, 136, 'bilinear']);
-        const boardFrame = cr.frames[cr.frames.length - 1];
-        assert.strictEqual(boardFrame.length, 500 * 136 * 4);
-        assert.ok(hasBackground(boardFrame), 'the panel uses a high-resolution translucent card');
+        assert.deepStrictEqual([cr.spec.target, cr.spec.x, cr.spec.y], ['panel', 860, 177]);
+        assert.deepStrictEqual([cr.spec.iw, cr.spec.ih, cr.spec.sampling], [400, 112, 'bilinear']);
+        assert.strictEqual(cr.frames[cr.frames.length - 1][(3 * 400 + 200) * 4 + 3], 0, 'nothing behind the song on the cluster either');
         values.clusterSize = 150;
         changed();
-        assert.strictEqual(cr.change.w, 375, 'board media stays narrow at maximum size');
+        assert.strictEqual(cr.change.w, 300, 'board media stays narrow at maximum size');
         values.clusterX = -200;
         values.clusterSize = 80;
         changed();
-        assert.strictEqual(cr.change.w, 200);
-        assert.strictEqual(cr.change.x, 660);
+        assert.strictEqual(cr.change.w, 160);
+        assert.strictEqual(cr.change.x, 680);
         cr.emit('status', 'layer 8 video of waze-on-cluster on panel, content z 0: stalled');
         assert.strictEqual(cr.removed.length, 0, 'a stalled map does not drop the board layer');
         player.playerState('PLAYER_STATE_PAUSE');

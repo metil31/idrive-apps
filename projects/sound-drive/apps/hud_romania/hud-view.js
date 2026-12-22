@@ -1,7 +1,7 @@
 'use strict';
 
 const { labelText } = require('./kit/oem-label');
-const { fill, pulse } = require('./kit/indicators');
+const { fill, pulse, smooth } = require('./kit/indicators');
 const { drawArrival, roundMetres, FRAME_MS } = require('./kit/arrival-flag');
 
 const TEXTURE_SCALE = 2;
@@ -10,6 +10,7 @@ const Y = { high: 122, middle: 186, low: 252 };
 const ARROW_W = 40, ARROW_H = 30;
 const ARROW = [[-14, -5], [0, -5], [0, -11], [14, 0], [0, 11], [0, 5], [-14, 5]];
 const GREEN = [67, 255, 107], RED = [238, 48, 56], DIM_ALPHA = 0.57;
+const LEAVE_BACK = 30, LEAVE_WAY = 23, GHOSTS = 4;
 const TAIL_W = 60, TAIL_H = 16, TAIL_COLORS = [[90, 170, 240], [68, 102, 200], [238, 67, 82]];
 // the HUD's top class: a theme that takes the HUD (its own HUD in Sport) draws in the classes below, so ours stay over it
 const HUD_CLASS = 'alert', HUD_Z = 900;
@@ -32,6 +33,15 @@ function drawArrow(cv, direction, color, part, light) {
     draw(ARROW, 0.17 * Math.min(1, light + 0.6));
     const shape = part >= 1 ? ARROW : upTo(-14 + 28 * part);
     if (light > 0 && shape.length > 2 && part > 0) draw(shape, light);
+}
+
+/** The arrow with its fading traces behind it, for sliding off: LEAVE_BACK wider on the tail's side. */
+function drawLeaving(cv, direction) {
+    const mirror = direction === 'left' ? -1 : 1, middle = direction === 'left' ? ARROW_W / 2 : LEAVE_BACK + ARROW_W / 2;
+    for (let ghost = GHOSTS; ghost >= 0; ghost--) {
+        const alpha = ghost ? 0.16 * (1 - ghost / (GHOSTS + 1)) : 1;
+        cv.fill(ARROW.map(([x, y]) => [middle + (x - 3.5 * ghost) * mirror, ARROW_H / 2 + y]), GREEN.concat(Math.round(255 * alpha)));
+    }
 }
 
 /** XtraBoost: streaks in the M colours running off the arrow's tail. */
@@ -75,7 +85,7 @@ class HudOutput {
     }
 
     update(view, settings) {
-        if (view.direction === 'off' && !view.eta) { this.stop(); return; }
+        if (view.direction === 'off' && !view.eta && !view.leaving) { this.stop(); return; }
         this.last = { view, settings };
         if (!this.client) {
             const c = this.client = this.makeClient();
@@ -110,6 +120,14 @@ class HudOutput {
         const hazards = view.direction === 'both', color = hazards ? RED : GREEN;
         const { part, light } = hazards ? { part: 1, light: pulse(view.phase) } : fill(view.phase);
         const level = Math.round(light * (dim ? DIM_ALPHA : 1) * 20) / 20, filled = Math.round(part * 14) / 14;
+        // the picture is drawn once; only its place and opacity move
+        if (view.leaving) {
+            const { direction, part } = view.leaving, side = direction === 'left' ? -1 : 1, gone = smooth(part);
+            const from = centre + side * halfGap - ARROW_W / 2 - (side > 0 ? LEAVE_BACK : 0);
+            this.render('leaving', Math.round(from + side * LEAVE_WAY * gone), y, ARROW_W + LEAVE_BACK, ARROW_H, direction, cv => drawLeaving(cv, direction));
+            const { leaving } = this.layers;
+            if (leaving) this.client.set(leaving.ref, { opacity: Math.round(100 * (1 - gone) * (dim ? DIM_ALPHA : 1)) / 100 });
+        } else this.drop('leaving');
         for (const direction of ['left', 'right']) {
             if (view.direction !== direction && view.direction !== 'both') { this.drop(direction); this.drop(direction + 'Tail'); continue; }
             const x = Math.round(centre + (direction === 'left' ? -halfGap : halfGap) - ARROW_W / 2);

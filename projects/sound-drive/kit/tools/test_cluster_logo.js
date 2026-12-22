@@ -113,24 +113,44 @@ const levels = ['light', 'medium', 'dark'].map(tone => {
 assert(levels[0][0] > levels[1][0] && levels[1][0] > levels[2][0]);
 assert(Math.abs(levels[0][1] / levels[2][1] - 1) < 0.02, 'the stripes keep their colours');
 
-const { Decor } = require(path.join(appDir, 'decor'));
-const scene = new Decor(200, 40, { snow: true, lights: 'mixed', hat: { left: 40, right: 100 } });
+const { Decor, pack } = require(path.join(appDir, 'decor'));
+const scene = new Decor(200, 40, { snow: true, lights: 'mixed', hat: { left: 40, right: 100 }, random: () => 0.5 });
 const ink = (canvas, x0, y0, x1, y1) => {
     let sum = 0;
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) sum += canvas.d[((y - scene.box.y) * canvas.w + x - scene.box.x) * 4 + 3];
     return sum;
 };
-let moved = 0, before = null;
-for (let ms = 0; ms < 8000; ms += 400) {
-    const frame = scene.frame(ms);
-    assert.strictEqual(ink(frame, 0, 2, 200, 40), 0, 'nothing falls over the letters');
-    assert.strictEqual(ink(frame, 44, -30, 96, 0), 0, 'nor over the hat');
-    assert.ok(ink(frame, 0, 42, 200, 60) > 0, 'the lights hang under them');
-    if (before && !Buffer.from(before.d.buffer).equals(Buffer.from(frame.d.buffer))) moved++;
-    before = frame;
+// what is sent adds up to the whole picture, standing, at speed, while indicating, in the red light and back
+let mirror = null, sent = 0, shifts = [];
+for (let step = 0; step < 240; step++) {
+    const ms = step * 100, kmh = step < 60 ? 0 : step < 140 ? 130 : 20, signal = step > 180 && step < 210 ? { direction: 'left', phase: ms % 800 } : null;
+    const { canvas, areas } = scene.frame(ms, { kmh, signal, red: step > 100 && step < 160 ? 0.8 : 0 });
+    if (!areas) mirror = Buffer.from(canvas.d);
+    else {
+        const bytes = pack(canvas, areas);
+        let from = 0;
+        assert.ok(areas.length <= 14);
+        for (const { x, y, w, h } of areas) {
+            assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= canvas.w && y + h <= canvas.h);
+            for (let row = y; row < y + h; row++, from += w * 4) bytes.copy(mirror, (row * canvas.w + x) * 4, from, from + w * 4);
+        }
+        assert.strictEqual(from, bytes.length);
+        sent += bytes.length;
+    }
+    assert.ok(mirror.equals(Buffer.from(canvas.d.buffer)), 'the display has the same picture, step ' + step);
+    assert.strictEqual(ink(canvas, 0, 2, 200, 38), 0, 'nothing falls over the letters');
+    assert.strictEqual(ink(canvas, 44, -30, 96, 0), 0, 'nor over the hat');
+    assert.ok(ink(canvas, 0, 42, 200, 60) > 0, 'the lights hang under them');
+    shifts.push(scene.flakes[0].x);
 }
-assert.strictEqual(moved, 19);
-assert.ok(Buffer.from(scene.frame(0).d.buffer).equals(Buffer.from(scene.frame(8000).d.buffer)), 'the loop closes');
+assert.ok(sent / 239 < mirror.length * 0.35, 'only a part of it is sent: ' + Math.round(sent / 239) + ' of ' + mirror.length);
+assert.strictEqual(shifts[30], shifts[0], 'it falls straight down standing still');
+assert.ok(shifts[100] !== shifts[99] && scene.wind < 0.3, 'and drives by on the move');
+// one lamp flickers now and then
+const calm = new Decor(200, 40, { snow: false, lights: 'warm', hat: null, random: () => 0.5 });
+let gaps = 0;
+for (let ms = 0; ms < 70000; ms += 50) { calm.frame(ms); if (calm.shown[4] === '255,196,110:0' && calm.shown[2] !== '255,196,110:0') gaps++; }
+assert.ok(gaps > 2 && gaps < 8, 'the same lamp out while its neighbours burn: ' + gaps);
 
 // snow lies on the upward edges, inside the letters too, and leaves the hat's place free
 const { snowCap } = require(path.join(appDir, 'snow-cap'));
@@ -146,15 +166,29 @@ assert.ok(cap.y < 0 && cap.image.w === capWidth);
 assert.ok(lying(0, capWidth, -9, 6) > 200 && lying(0, capWidth, 12, 50) > 40);
 assert.strictEqual(lying(place.left + 2, place.right - 2, -9, 6), 0);
 assert.strictEqual(lying(0, capWidth, 54, 56), 0, 'nothing hangs under the letters');
+// the glow catches fire from the stripes to the right, and goes back from the right end to the left
+const { drawGlow, glowOnTheWay } = require(path.join(appDir, 'boost'));
+const lit = drawGlow(overlay.downsample(badge.draw(m40e, 'medium'), capWidth, 56), null);
+const half = (bytes, right) => {
+    let sum = 0;
+    for (let at = 0; at < bytes.length; at += 4) if (at / 4 % lit.image.w >= lit.image.w / 2 === right) sum += bytes[at + 3];
+    return sum;
+};
+const all = Buffer.from(lit.image.d.buffer), igniting = [0, 0.3, 0.6].map(part => glowOnTheWay(lit, 'ignite', part, 100));
+assert.ok(half(igniting[0], true) === 0 && half(igniting[1], false) > 20 * half(igniting[1], true) && half(igniting[2], true) > 0);
+assert.ok(igniting[1].some((value, at) => at % 4 === 1 && value > 120 && igniting[1][at + 2] > 100), 'the front is hot');
+const going = [0, 0.4, 1].map(part => glowOnTheWay(lit, 'leave', part, 0));
+assert.ok(half(going[0], false) >= half(all, false) * 0.98 && half(going[1], true) < half(all, true) * 0.6 && half(going[1], false) > half(all, false) * 0.9);
+assert.strictEqual(half(going[2], true) + half(going[2], false), 0);
 // the lights follow the turn signal: that side amber, the other nearly out
 const amber = (frame, x0, x1) => {
     let count = 0;
     for (let y = 46; y < 56; y++) for (let x = x0; x < x1; x++) { const at = ((y - scene.box.y) * frame.w + x - scene.box.x) * 4; if (frame.d[at + 3] > 200 && frame.d[at] > 235 && frame.d[at + 1] > 130 && frame.d[at + 1] < 190 && frame.d[at + 2] < 90) count++; }
     return count;
 };
-const turning = scene.frame(0, { direction: 'left', phase: 200 });
+const turning = new Decor(200, 40, { snow: false, lights: 'mixed', hat: null }).frame(0, { signal: { direction: 'left', phase: 200 } }).canvas;
 assert.ok(amber(turning, 0, 95) >= 4 && amber(turning, 110, 200) === 0);
-assert.strictEqual(amber(scene.frame(0, { direction: 'left', phase: 700 }), 0, 95), 0, 'and out in between');
+assert.strictEqual(amber(new Decor(200, 40, { snow: false, lights: 'mixed', hat: null }).frame(0, { signal: { direction: 'left', phase: 700 } }).canvas, 0, 95), 0, 'and out in between');
 
 async function main() {
     const app = new EventEmitter();
@@ -302,7 +336,11 @@ async function main() {
     await new Promise(resolve => setTimeout(resolve, 300));
     assert.ok(last.runs > ended && last.streak.length === bright + 1, 'or run all the time');
     actions.CL_STREAKS({ row: 0 });
+    const ends = () => last.gone.filter(ref => ref === 3).length, glowEnds = ends();
     actions.CL_GLOW();
+    assert.strictEqual(ends(), glowEnds, 'the glow draws back first');
+    await new Promise(resolve => setTimeout(resolve, 1100));
+    assert.strictEqual(ends(), glowEnds + 1);
     const still = [last.runs, last.levels.length];
     await new Promise(resolve => setTimeout(resolve, 300));
     assert.deepStrictEqual([last.runs, last.levels.length], still, 'both off');

@@ -68,7 +68,7 @@ assert.strictEqual(projected.view(10, cfg).eta, '');
 projected.setWaypoints([], 12);
 assert.strictEqual(projected.etaStatus(12), 'CarPlay sent an empty destination list');
 state.setIndicator({ controlIndicateDirection: 3 }, 30);
-assert.deepStrictEqual(state.view(30, cfg), { direction: 'left', phase: 0, eta: '', arrival: null });
+assert.deepStrictEqual(state.view(30, cfg), { direction: 'left', phase: 0, leaving: null, eta: '', arrival: null });
 assert.strictEqual(state.view(430, cfg).phase, 400);
 // a dynamic signal: it fills, stays, goes out; the picture changes only while it moves
 const { fill, pulse } = require('../runtime/indicators');
@@ -76,6 +76,11 @@ assert.deepStrictEqual([fill(0).part, fill(120).part, fill(300).part, fill(300).
 assert.ok(pulse(400) === 1 && pulse(0) === 0.35);
 assert.deepStrictEqual([30, 330, 630].map(at => state.nextUpdate(at, state.view(at, cfg))), [40, 100, 200]);
 assert.strictEqual(state.view(30 + INDICATOR_MS, cfg).direction, 'off');
+assert.strictEqual(state.view(30 + INDICATOR_MS, cfg).leaving, null, 'a signal that got lost does not slide off');
+state.setIndicator({ controlIndicateDirection: 0 }, 1000);
+const going = state.view(1180, cfg);
+assert.deepStrictEqual([going.direction, going.leaving, state.nextUpdate(1180, going)], ['off', { direction: 'left', part: 0.5 }, 40]);
+assert.strictEqual(state.view(1400, cfg).leaving, null);
 
 const clients = [], watches = new Map();
 class Renderer extends EventEmitter {
@@ -140,13 +145,22 @@ try {
     clock += 200; cfg.changed();
     assert.ok(some > 50 && ink() > some * 1.5, 'the arrow fills: ' + [some, ink()]);
     assert.strictEqual(cr.specs.length, 3);
-    cfg.driving = () => 'sport'; cfg.profile = () => 'sport';
+    cfg.boost = () => true;
     cfg.changed();
     const tail = cr.specs[3], arrow = cr.changes.filter(change => change.ref === 2).slice(-1)[0];
     assert.ok(tail && tail.x + tail.w <= arrow.x + 6 && tail.x > 400, 'streaks run off its tail');
     settings.turnStreaks = false; cfg.changed();
     assert.ok(cr.dropped.includes(4));
-    settings.turnStreaks = true; delete cfg.driving;
+    settings.turnStreaks = true; delete cfg.boost;
+    // cancelled: the arrow slides off, one picture moved and faded
+    const pictures = cr.frames.length;
+    watches.get('Light').StatusFunctionsIndicators({ controlIndicateDirection: 0 });
+    const slide = cr.specs.length, begin = cr.specs[slide - 1].x;
+    clock += 180; cfg.changed();
+    const moves = cr.changes.filter(change => change.ref === slide);
+    assert.ok(moves.some(change => change.x > begin + 5) && moves[moves.length - 1].opacity === 0.5 && cr.frames.length === pictures + 1);
+    clock += 200; cfg.changed();
+    assert.ok(cr.dropped.includes(slide));
     // the last metres of a CarPlay route: a waving flag in place of the times
     trip.formattedDistance.rawDistance = 320;
     watches.get('ProjectedModeGuiding').waypoints(waypoints);
@@ -156,7 +170,7 @@ try {
     clock += INDICATOR_MS;
     watches.get('CarPlayManager').projectedGuidanceActive(false);
     assert.strictEqual(service.view().eta, '');
-    assert.deepStrictEqual(cr.dropped.slice().sort(), [2, 3]);
+    assert.deepStrictEqual(cr.dropped.slice().sort(), [3]);
     assert.strictEqual(cr.closed, true);
     watches.get('VehicleCondition').VehicleCondition({ statusConditionVehicle: 5 });
     watches.get('ProjectedModeGuiding').waypoints(waypoints);

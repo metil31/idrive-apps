@@ -27,12 +27,12 @@ function startService(ctx, deps) {
         const at = now(), live = state.view(at, settings);
         const sample = deps.preview && deps.preview();
         let delay = state.nextUpdate(at, live);
-        live.boost = settings.get('turnStreaks') !== false && !!settings.driving && settings.driving() !== null && settings.profile() === 'sport';
+        live.boost = settings.get('turnStreaks') !== false && !!settings.boost && settings.boost();
         if (sample !== 'indicators') demoAt = null;
         else {
             if (demoAt === null) demoAt = at;
             const [direction, boost] = DEMO[Math.floor((at - demoAt) / DEMO_MS) % DEMO.length];
-            Object.assign(live, { direction, boost, phase: (at - demoAt) % CYCLE_MS });
+            Object.assign(live, { direction, boost, leaving: null, phase: (at - demoAt) % CYCLE_MS });
             delay = moment(live);
         }
         clearTimeout(timer);

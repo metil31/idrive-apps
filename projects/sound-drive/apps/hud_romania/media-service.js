@@ -20,7 +20,7 @@ function startService(ctx, deps) {
         wasAvailable = available;
         const sample = deps.preview && deps.preview();
         const target = sample === 'mediaHud' ? 'hud' : sample === 'mediaCluster' ? 'cluster' : null;
-        const display = target ? { get: key => key === 'show' ? target : settings.get(key) } : settings;
+        const display = target ? { get: key => key === 'show' ? target : settings.get(key), boost: settings.boost } : settings;
         const activeTrack = target ? sampleTrack : outputTrack();
         out.update(activeTrack, display);
         const waitingForArt = activeTrack && out.artwork.needsRetry();
@@ -44,7 +44,7 @@ function startService(ctx, deps) {
     media = watchRetry(signals, MEDIA, 'CarPlayMedia', {
         currentItemMetadata: (value) => {
             const next = decodeTrack(value);
-            if (!next || !track || next.title !== track.title || next.artist !== track.artist) out.setTime(null);     // its own time comes with the next report
+            if (!next || !track || next.title !== track.title || next.artist !== track.artist) out.newSong();
             track = next;
             tick();
         },

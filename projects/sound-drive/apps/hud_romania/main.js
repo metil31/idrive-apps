@@ -31,6 +31,7 @@ function mediaSettings(settings) {
         set: (key, value) => settings.set(keyOf(key), value),
         item: key => settings.item(keyOf(key)),
         onChange: callback => settings.onChange(callback),
+        boost: () => !!settings.boost && settings.boost(),
     };
 }
 

@@ -6,7 +6,7 @@
  * With stripes, the light climbs through the coloured stripes alone.
  */
 const SHINE_MS = 1000, STRIPES_MS = 1700;
-const COLORED = 22;             // red and blue this far apart: a stripe, not a letter
+const COLORED = 22;             // channels this far apart: a stripe (or the edge between two), not a grey letter
 
 function shineFrame(overlay, badge, hat, pad, part, strength = 0.8, stripes = false) {
     const { w, h } = badge, out = Buffer.alloc(w * h * 4);
@@ -18,7 +18,10 @@ function shineFrame(overlay, badge, hat, pad, part, strength = 0.8, stripes = fa
             const alpha = badge.d[(y * w + x) * 4 + 3];
             if (!alpha) continue;
             const at = (y * w + x) * 4;
-            if (stripes && Math.abs(badge.d[at] - badge.d[at + 2]) < COLORED) continue;
+            if (stripes) {
+                const red = badge.d[at], green = badge.d[at + 1], blue = badge.d[at + 2];
+                if (Math.max(red, green, blue) - Math.min(red, green, blue) < COLORED) continue;
+            }
             const distance = stripes ? (y - (1.45 - 1.9 * part) * h) / (0.2 * h) : (x + y * 0.58 - centre) / spread;
             if (distance > 2.2 || distance < -2.2) continue;
             if (hat) {

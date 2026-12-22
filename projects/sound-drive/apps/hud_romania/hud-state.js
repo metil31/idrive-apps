@@ -5,6 +5,7 @@ const { NEAR, FRAME_MS } = require('./kit/arrival-flag');
 
 const MOVE_MS = 40;
 const INDICATOR_MS = 8000;
+const LEAVE_MS = 360;           // the last arrow sliding off when the signal is cancelled
 const ETA_MS = 30000;
 const LIMIT = 7 * 86400;
 const METRES = { KM: 1000, METER: 1, MILE_US: 1609.344, MILE_UK: 1609.344, FEET: 0.3048, YARD: 0.9144,
@@ -76,6 +77,7 @@ class HudState {
         this.signal = 'off';
         this.signalAt = 0;
         this.blinkAt = 0;
+        this.left = null;       // { direction, at }: a turn signal that has just gone off
     }
 
     setReady(ready) {
@@ -150,6 +152,8 @@ class HudState {
         const next = indicator(v);
         if (!next) return;
         if (next !== this.signal || !fresh(now, this.signalAt, INDICATOR_MS)) this.blinkAt = now;
+        if (next !== 'off') this.left = null;
+        else if (this.signal === 'left' || this.signal === 'right') this.left = fresh(now, this.signalAt, INDICATOR_MS) ? { direction: this.signal, at: now } : null;
         this.signal = next;
         this.signalAt = now;
     }
@@ -159,14 +163,15 @@ class HudState {
             ? this.signal : 'off';
         const phase = (now - this.blinkAt) % CYCLE_MS, route = this.route;
         const shown = this.awake && settings.get('eta') && this.carplayRoute() && route && fresh(now, this.routeAt, ETA_MS);
-        return { direction, phase,
+        const gone = this.left && this.awake && settings.get('indicators') ? (now - this.left.at) / LEAVE_MS : 1;
+        return { direction, phase, leaving: gone >= 0 && gone < 1 ? { direction: this.left.direction, part: gone } : null,
             eta: shown ? routeLabel(route, settings.get('menuLanguage') === 'ro') : '',
             arrival: shown && route.metres !== null && route.metres > 0 && route.metres <= NEAR ? route.metres : null };
     }
 
     /** When the picture has to change next: often while something moves in it. */
     nextUpdate(now, view) {
-        const signal = view.direction === 'off' ? Infinity :
+        const signal = view.leaving ? MOVE_MS : view.direction === 'off' ? Infinity :
             Math.min(this.signalAt + INDICATOR_MS - now, moment(view));
         return Math.min(signal, view.eta ? this.routeAt + ETA_MS - now : Infinity, view.arrival !== null ? FRAME_MS : Infinity);
     }

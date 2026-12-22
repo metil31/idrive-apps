@@ -1,6 +1,7 @@
 'use strict';
 
 const { Canvas } = require('./kit/canvas');
+const { blurMask } = require('./blur');
 const { drawHat, WIDTH, HEIGHT, REST } = require('./hat');
 
 // Downsample the master texture by covered area, weighting RGB by opacity.
@@ -36,42 +37,12 @@ function downsample(master, width, height) {
     return canvas;
 }
 
-// Blur only the alpha mask. Both passes use transparent samples outside the image.
-function blurMask(mask, sigma) {
-    const { w, h, d } = mask;
-    const radius = Math.ceil(3 * sigma);
-    const kernel = [];
-    let total = 0;
-    for (let offset = -radius; offset <= radius; offset++) {
-        const weight = Math.exp(-0.5 * (offset / sigma) ** 2);
-        kernel.push(weight);
-        total += weight;
-    }
-    for (let i = 0; i < kernel.length; i++) kernel[i] /= total;
-    const horizontal = new Float32Array(w * h);
-    const blurred = new Float32Array(w * h);
-    for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-            for (let col = Math.max(0, x - radius); col <= Math.min(w - 1, x + radius); col++) {
-                horizontal[y * w + x] += d[(y * w + col) * 4 + 3] * kernel[col - x + radius];
-            }
-        }
-    }
-    for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-            for (let row = Math.max(0, y - radius); row <= Math.min(h - 1, y + radius); row++) {
-                blurred[y * w + x] += horizontal[row * w + x] * kernel[row - y + radius];
-            }
-        }
-    }
-    return blurred;
-}
-
 function blendMask(canvas, mask, sigma, color) {
     const blurred = blurMask(mask, sigma);
     for (let y = 0; y < canvas.h; y++) {
         for (let x = 0; x < canvas.w; x++) {
-            canvas._blend(x, y, color, blurred[y * canvas.w + x] / 255);
+            const cover = blurred[y * canvas.w + x] / 255;
+            if (cover > 0.001) canvas._blend(x, y, color, cover);
         }
     }
 }
@@ -89,7 +60,7 @@ function hatFor(art, height, sway = 0) {
 }
 
 /** hat (hatFor) and snow (snowCap), both optional, are drawn in the margin above: the badge keeps its place and size.
- * The picture's `bare` is the same without the hat, for the hat to move over. */
+ * The picture's `bare` is what lies under the hat, for the hat to move over: { area, d }. */
 function drawOverlay(master, width, height, hat, badge = downsample(master, width, height), snow = null) {
     const pad = overlayPadding(height);
     const canvas = new Canvas(width + 2 * pad, height + 2 * pad);
@@ -117,9 +88,16 @@ function drawOverlay(master, width, height, hat, badge = downsample(master, widt
     blendMask(canvas, outline, 1.7, [0, 0, 5, 212]);
     canvas.blit(badge, pad, pad);
     if (snow) canvas.blit(snow.image, pad, pad + snow.y);
-    if (hat) canvas.bare = Uint8Array.from(canvas.d);
+    if (hat) {
+        const area = { x: pad + hat.x, y: pad + hat.y - 2, w: hat.image.w + 4, h: hat.image.h + 2 }, d = new Uint8Array(area.w * area.h * 4);
+        for (let row = 0; row < area.h; row++) {
+            const from = ((area.y + row) * canvas.w + area.x) * 4;
+            d.set(canvas.d.subarray(from, from + area.w * 4), row * area.w * 4);
+        }
+        canvas.bare = { area, d };
+    }
     if (hat) canvas.blit(hat.image, pad + hat.x, pad + hat.y);
     return canvas;
 }
 
-module.exports = { drawOverlay, hatFor, overlayPadding, downsample, blurMask };
+module.exports = { drawOverlay, hatFor, overlayPadding, downsample };
