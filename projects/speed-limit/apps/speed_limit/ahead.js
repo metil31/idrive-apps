@@ -11,7 +11,7 @@
  */
 const { F, groundScale } = require('./limitpack');
 const { limitOf, angDiff, bearing } = require('./matcher');
-const { project } = require('./junctions');
+const { project, driven } = require('./junctions');
 
 const RANGE = 300, NEAREST = 15, STRAIGHT = 40, MAX_PIECES = 40;
 
@@ -19,13 +19,6 @@ function lengthOf(p) {
     let l = 0;
     for (let i = 2; i < p.length; i += 2) l += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
     return l;
-}
-/** The points in the direction driven. */
-function driven(p, dir) {
-    if (dir > 0) return p;
-    const out = [];
-    for (let i = p.length - 2; i >= 0; i -= 2) out.push(p[i], p[i + 1]);
-    return out;
 }
 const enterBearing = (p) => bearing(p[2] - p[0], p[3] - p[1]);
 const exitBearing = (p) => bearing(p[p.length - 2] - p[p.length - 4], p[p.length - 1] - p[p.length - 3]);

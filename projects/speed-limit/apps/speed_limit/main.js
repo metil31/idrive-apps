@@ -34,11 +34,13 @@ const { Outputs, TARGETS } = require('./outputs');
 const { Fixes } = require('./fixes');
 const { unmerc } = require('./limitpack');
 const { Junctions, DEMO, demoAllowed } = require('./junctions');
+const { NoOvertaking } = require('./no-overtaking');
 const JUNCTION_DATA = require('./junctions-data');
 
 const APP_ID = 'speed_limit';
 const WAZE_MODES = ['offline', 'uncertain', 'prefer'];
 const PACK = path.join(__dirname, 'romania.pack');
+const PASS_FILE = path.join(__dirname, 'no-overtaking.pack');
 const TICK_MS = 500;            // driving: twice a second
 const STILL_MS = 2000;          // standing still (a light, a jam): every 2 s
 const BOOT_WAIT_MS = 5000;      // at start-up, the time the power state has to arrive before the app runs without it
@@ -84,6 +86,7 @@ class Engine {
         this.junctions = null;
         this.junction = null;
         this.junctionDemo = null;
+        this.pass = null;               // no-overtaking stretches, while active
         this.listeners = [];
         this.settings.onChange((k) => {
             if (k === 'show' || k === '_profile') this._evaluate();
@@ -147,8 +150,9 @@ class Engine {
                 this.pack = LimitPack.open(PACK);
                 this.matcher = new Matcher(this.pack, { defaults: this.defaults(), fixes: this.fixes });
                 this.cams = new Cameras(this.pack.cameras);
-                this.junctions = new Junctions(this.pack, JUNCTION_DATA.signs);
                 this.ahead = new Ahead(this.pack, { defaults: this.matcher.defaults, fixes: this.fixes });
+                this.junctions = new Junctions(this.pack, JUNCTION_DATA.signs, this.ahead);
+                try { this.pass = new NoOvertaking(NoOvertaking.read(PASS_FILE)); } catch (e) { this.pass = null; this.log.warn('no overtaking: ' + (e.message || e)); }
                 if (this.demoOn) this.demo = new DemoDrive(this.pack, { way: this.settings.get('demoWay'), speed: this.settings.get('demoSpeed') });
             } catch (e) { this.packError = String(e.message || e); this.log.error('map: ' + this.packError); this.active = false; return; }
             if (!this.demoOn) this.position.start().catch((e) => this.log.warn('position: ' + e));
@@ -162,7 +166,7 @@ class Engine {
             this.waze.reset();
             if (this.pack) this.pack.close();
             this.pack = null; this.matcher = null; this.demo = null; this.cams = null; this.camera = null;
-            this.junctions = this.junction = this.junctionDemo = this.ahead = null;
+            this.junctions = this.junction = this.junctionDemo = this.ahead = this.pass = null;
             this.view = null; this.res = null; this.fix = null; this.speed = null;
         }
         this._changed();
@@ -214,7 +218,7 @@ class Engine {
 
     previewJunction(kind) {
         const now = Date.now();
-        if (kind && (!(DEMO[kind] || kind === 'limit' || kind === 'camera') || !this.canPreviewJunction(now))) return;
+        if (kind && (!(DEMO[kind] || kind === 'limit' || kind === 'camera' || kind === 'pass') || !this.canPreviewJunction(now))) return;
         this.junctionDemo = kind ? { kind, metres: DEMO[kind], demo: true, until: now + JUNCTION_DEMO_MS } : null;
         if (this.active) this._show(now);
         this._changed();
@@ -223,16 +227,16 @@ class Engine {
     _show(now) {
         if (this.junctionDemo && (now >= this.junctionDemo.until || !this.canPreviewJunction(now))) this.junctionDemo = null;
         const sample = this.junctionDemo;
-        const numeric = sample && (sample.kind === 'limit' || sample.kind === 'camera');
+        const numeric = sample && (sample.kind === 'limit' || sample.kind === 'camera' || sample.kind === 'pass');
         this.outputs.setJunction(numeric ? null : sample || this.junction, now);
-        this.outputs.update(numeric ? { limit: 50, camera: sample.kind === 'camera' ? '350 m' : '', demo: true } : this.view, now);
+        this.outputs.update(numeric ? { limit: 50, camera: sample.kind === 'camera' ? '350 m' : '', noOvertaking: sample.kind === 'pass', demo: true } : this.view, now);
     }
 
     /** The drive log: a line when the road, its limit or what is shown changes (a few a minute), for a report. */
     _driveLog(now) {
         const r = this.res, v = this.view, f = this.fix;
         const lim = (o) => (o && o.limit ? o.limit + (o.corrected ? 'c' : o.source === 'waze' ? 'w' : o.inferred ? 'd' : '') : '-');
-        const key = (r ? r.state + ' way ' + (r.way || '-') + ' ' + lim(r) : 'none') + ' shown ' + lim(v) + (v && v.camera ? ' cam' : '');
+        const key = (r ? r.state + ' way ' + (r.way || '-') + ' ' + lim(r) : 'none') + ' shown ' + lim(v) + (v && v.camera ? ' cam' : '') + (v && v.noOvertaking ? ' no-overtaking' : '');
         if (key === this.drive.key) return;
         const minute = Math.floor(now / 60000);
         if (minute !== this.drive.minute) { this.drive.minute = minute; this.drive.n = 0; }
@@ -332,6 +336,8 @@ class Engine {
         // the next limit ahead, only while the sign shows what the map says here (where Waze differs, the map is behind)
         const next = this.ahead && this.settings.get('nextLimit') !== false && this.fix && this.fix.age <= 2500 ? this.ahead.update(this.fix, r) : null;
         if (next && this.view && this.view.limit === r.limit) this.view = Object.assign({}, this.view, { next: { limit: next.limit, text: metresText(next.metres) } });
+        const noPass = !!this.pass && this.settings.get('noOvertaking') !== false && !!this.fix && this.fix.age <= 2500 && this.pass.update(this.pack, this.fix, r);
+        if (noPass && this.view) this.view = Object.assign({}, this.view, { noOvertaking: true });
         // the camera's distance in the pill beside the sign (with "---" when no limit is known)
         if (this.camera) {
             const camera = camText(this.camera.dist);
@@ -415,6 +421,7 @@ function signState(e, surface, t) {
     if (alert && (alert.demo || e.settings.get(surface === 'cluster' ? 'junctionCluster' : 'junctionHud') === true)) {
         if (alert.kind === 'limit') return t('Demo speed limit', 'Demo limita de viteza');
         if (alert.kind === 'camera') return t('Demo speed camera', 'Demo radar');
+        if (alert.kind === 'pass') return t('Demo no overtaking', 'Demo depasire interzisa');
         return (alert.demo ? 'Demo ' : '') + (alert.kind === 'stop' ? 'STOP' : t('Give way', 'Cedeaza trecerea')) + ', ' + alert.metres + ' m';
     }
     if (!e.view) return t('No limit to show', 'Limita indisponibila');
@@ -461,7 +468,7 @@ function fixesText(e, t) {
 }
 
 function mapText(e, t) {
-    return t('Map: ', 'Harta: ') + (e.meta ? 'OpenStreetMap ' + (e.meta.data || '') + ', (c) OpenStreetMap contributors, ODbL' : '-');
+    return t('Map: ', 'Harta: ') + (e.meta ? 'OpenStreetMap ' + (e.meta.data || '') + ', (c) OpenStreetMap contributors, ODbL; ' + t('signs: Mapillary', 'semne: Mapillary') : '-');
 }
 
 mgu.run({
@@ -511,6 +518,7 @@ mgu.run({
             const cams = Math.max(0, CAMS.indexOf(s.get('cameras')));
             once('cams', cams, () => ui.selected('SL_CAMS', cams));
             once('next', s.get('nextLimit') !== false, () => ui.checked('SL_NEXT', s.get('nextLimit') !== false));
+            once('pass', s.get('noOvertaking') !== false, () => ui.checked('SL_PASS', s.get('noOvertaking') !== false));
             once('limit', lim, () => ui.text('SL_LIMIT', lim));
             const wazeMode = Math.max(0, WAZE_MODES.indexOf(s.get('wazeLimit')));
             once('wazeMode', wazeMode, () => ui.selected('SL_WAZE', wazeMode));
@@ -552,6 +560,7 @@ mgu.run({
                 ui.enabled('SL_JUNCTION_STOP', preview);
                 ui.enabled('SL_DEMO_LIMIT', preview);
                 ui.enabled('SL_DEMO_CAMERA', preview);
+                ui.enabled('SL_DEMO_PASS', preview);
             });
             once('en:demoEnd', demo, () => ui.enabled('SL_JUNCTION_END', demo));
         }
@@ -563,6 +572,7 @@ mgu.run({
         ui.onClick('SL_NOLIMIT', (ev) => { const v = NOLIMIT[ev.row]; if (v) { done.nolim = ev.row; s.set('noLimit', v); } });
         ui.onClick('SL_CAMS', (ev) => { const v = CAMS[ev.row]; if (v) { done.cams = ev.row; s.set('cameras', v); } });
         ui.onClick('SL_NEXT', () => s.set('nextLimit', s.get('nextLimit') === false));
+        ui.onClick('SL_PASS', () => s.set('noOvertaking', s.get('noOvertaking') === false));
         ui.onClick('SL_HUD_KEEP', () => { if (on(placeOf('hud'))) s.set('hudKeep', !s.get('hudKeep')); });
         ui.onClick('SL_JUNCTION', () => { if (on(placeOf('hud'))) s.set('junctionHud', s.get('junctionHud') !== true); });
         ui.onClick('SL_JUNCTION_CL', () => {
@@ -570,6 +580,7 @@ mgu.run({
         });
         ui.onClick('SL_DEMO_LIMIT', () => engine.previewJunction('limit'));
         ui.onClick('SL_DEMO_CAMERA', () => engine.previewJunction('camera'));
+        ui.onClick('SL_DEMO_PASS', () => engine.previewJunction('pass'));
         ui.onClick('SL_JUNCTION_YIELD', () => engine.previewJunction('yield'));
         ui.onClick('SL_JUNCTION_STOP', () => engine.previewJunction('stop'));
         ui.onClick('SL_JUNCTION_END', () => engine.previewJunction(null));

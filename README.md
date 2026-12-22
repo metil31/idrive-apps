@@ -16,7 +16,7 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 | --- | --- | --- |
 | **Metil's HUD Apps** | 0.2.10 | Turn signals, native CarPlay ETA, and now-playing information |
 | **Waze ETA iOS** | 0.3.15 | Waze ETA, turns, roundabout exit number, lane guidance and forks |
-| **Speed Limit Romania** | 1.4.0 | Current and next speed limits, cameras and priority signs, with Waze preferred when confirmed |
+| **Speed Limit Romania** | 1.5.0 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
 | **Cluster Logo** | 0.1.7 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa |
 | **Drive Temps** | 0.1.5 | Temperatures on the HUD and cluster, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
@@ -59,6 +59,8 @@ To try the experimental supplement, set Waze on the iPhone to always show the sp
 Reading Waze requires the app visible on the main iDrive screen in Apple CarPlay, with a readable speed-limit sign. Two sign readings must agree. One unreadable capture in between does not reset them. When the tagged limit in the offline map changes, the app asks for a capture made after the change. The status row says why no Waze limit is available, for example when Waze is not on the screen. The app falls back to the offline result when Waze's reading expires or becomes unconfirmed. The source selection only affects the displayed limit.
 
 See [data provenance and verification](projects/speed-limit/VERIFICARE.md) for the offline pack and the difference between source disagreement and a verified permanent correction. Follow the actual road signs.
+
+**Show no overtaking** adds that sign under the speed limit. It comes from signs that Mapillary's images showed in 2022 or later and from roads tagged so in OpenStreetMap. It stays up to the end sign, the next junction with a larger road, a roundabout, or 1.5 km after the last sign seen. Roads without recent images show nothing. **Give way and STOP** come from OpenStreetMap and Mapillary; the entries of mapped roundabouts where neither has a sign get a give way sign by rule. Each display has its own switch for them. Check both with `node projects/speed-limit/kit/tools/test_speed_limit_signs.js`.
 
 **Show the next limit ahead** adds a smaller sign above the current one with the distance, from 300 m. It follows the road in the offline map and appears only when the map has the next limit tagged and the way ahead is clear, so it stays hidden before forks and roundabouts. It is also hidden while Waze shows a different current limit from the map. Check it with `node projects/speed-limit/kit/tools/test_speed_limit_next.js`.
 
@@ -103,6 +105,7 @@ New capture features have been tested locally and still need confirmation on the
 ## Sources and licenses
 
 - **Speed Limit Romania** is GPL-3.0-or-later, with preserved MIT notices. [Upstream](https://github.com/hexlay/idrive7-custom-apps) · [Romanian base](https://github.com/metil31/idrive7-speed-limit-romania/tree/77b05b0d6bf6aebda431770fd37e3dd2b7ecca1d) · [GPL](projects/speed-limit/LICENSE) · [MIT](projects/speed-limit/LICENSE.MIT) · [Sign artwork notice](projects/speed-limit/apps/speed_limit/NOTICE)
+- Sign locations detected by [Mapillary](https://www.mapillary.com/) are included in [junctions-data.js](projects/speed-limit/apps/speed_limit/junctions-data.js) and [no-overtaking.pack](projects/speed-limit/apps/speed_limit/no-overtaking.pack), published under the ODbL as [Mapillary allows for derived metadata](https://help.mapillary.com/hc/en-us/articles/115001777705).
 - The offline pack uses [OpenStreetMap data](https://www.openstreetmap.org/copyright), licensed under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), from [Geofabrik's Romania extract](https://download.geofabrik.de/europe/romania.html). See [the compiled pack](projects/speed-limit/apps/speed_limit/romania.pack), [generator](projects/speed-limit/kit/tools/pack_sli.py), and [documented local limits](projects/speed-limit/kit/tools/romania-local-limits.json).
 - **Sound Drive** and **Sound Drive Audio** remain archived in source. [Upstream](https://github.com/Nico1003/sound-drive/tree/b7901d9abc2f69464def12278c81bb8023379224) · [Romanian version](https://github.com/metil31/sound-drive-ro/tree/b42cd42e7407222bb2c723b74c0e4df31a24f87f) · [MIT license](projects/sound-drive/LICENSE)
 - Font licenses ship with their atlases under each project's `kit/runtime/fonts` and `kit/localization/fonts`. Individual app notices are included in the corresponding app directories.

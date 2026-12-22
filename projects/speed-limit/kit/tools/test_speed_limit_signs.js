@@ -1,0 +1,86 @@
+'use strict';
+// No overtaking (the file, the stretches on the real pack, its layer) and priority signs beyond the way the car is on.
+const assert = require('assert');
+const path = require('path');
+const { EventEmitter } = require('events');
+const APP = path.join(__dirname, '../../apps/speed_limit');
+const Module = require('module'), load = Module._load;
+Module._load = function (r, parent, main) { return load.call(this, r.startsWith('./kit/') ? path.join(__dirname, '../runtime', r.slice(6)) : r, parent, main); };
+const { LimitPack, F } = require(path.join(APP, 'limitpack'));
+const { NoOvertaking } = require(path.join(APP, 'no-overtaking'));
+const { Junctions } = require(path.join(APP, 'junctions'));
+const { Ahead } = require(path.join(APP, 'ahead'));
+const { passFrame, passSize } = require(path.join(APP, 'pass-sign'));
+const { Outputs } = require(path.join(APP, 'outputs'));
+
+// the file: sorted, on pieces of this pack, inside their length, one-way pieces only the way they run
+const pack = LimitPack.open(path.join(APP, 'romania.pack'));
+const n = new NoOvertaking(NoOvertaking.read(path.join(APP, 'no-overtaking.pack')));
+assert.ok(n.count > 10000 && n.data.length === 12 + n.count * 8);
+for (let i = 0, last = -1; i < n.count; i++) {
+    const key = n.data.readUInt32LE(12 + i * 8), from = n.data.readUInt16LE(16 + i * 8), to = n.data.readUInt16LE(18 + i * 8);
+    assert.ok(key >= last && key >> 1 < pack.count && from <= to); last = key;
+    const P = pack.piece(key >> 1);
+    assert.ok(!(key & 1) || !(P.flags & F.ONEWAY));
+}
+const line = { points: () => [0, 0, 100, 0], near: () => [], piece: () => ({}) };
+const data = Buffer.alloc(28);
+data.write('SLNO', 0, 'latin1'); data.writeUInt16LE(1, 4); data.writeUInt32LE(2, 8);
+[[10, 20, 60], [15, 0, 100]].forEach((r, i) => { data.writeUInt32LE(r[0], 12 + i * 8); data.writeUInt16LE(r[1], 16 + i * 8); data.writeUInt16LE(r[2], 18 + i * 8); });
+const small = new NoOvertaking(data), at = (x, o) => small.update(line, { x, y: 0 }, Object.assign({ state: 'match', piece: 5, dir: 1 }, o));
+assert.deepStrictEqual([at(10), at(25), at(35), at(65), at(40), at(45)], [false, false, true, false, false, true]);
+assert.ok(!at(45, { dir: -1 }) && !at(45, { dir: -1 }), 'only for the direction the sign is for');
+assert.ok(!at(45, { piece: 7 }) && !at(45, { state: 'hold' }));
+assert.ok(!small.update(line, null, null));
+assert.throws(() => new NoOvertaking(Buffer.alloc(20)));
+
+// a give way sign on the short last way before a junction is announced from the way before it
+const ways = { 0: { id: 0, way: 1, cls: 6, flags: 0 }, 1: { id: 1, way: 2, cls: 6, flags: 0 } };
+const geometry = { 0: [0, 0, 100, 0], 1: [100, 0, 115, 0] };
+const two = { piece: (id) => ways[id], points: (id) => geometry[id], near: () => [0, 1], chain: (ids) => ids };
+const j = new Junctions(two, [[2, 1, 'yield', 112, 0]], new Ahead(two, {}));
+const road = { state: 'match', way: 1, piece: 0, dir: 1, junctionMatch: true };
+assert.strictEqual(j.update({ x: 20, y: 0 }, road), null, 'further than 90 m');
+j.update({ x: 50, y: 0 }, road);
+assert.deepStrictEqual(j.update({ x: 57, y: 0 }, road), { kind: 'yield', metres: 55 });
+assert.deepStrictEqual(j.update({ x: 102, y: 0 }, Object.assign({}, road, { way: 2, piece: 1 })), { kind: 'yield', metres: 10 }, 'the same sign goes on');
+j.update({ x: 50, y: 0 }, Object.assign({}, road, { dir: -1 }));
+assert.strictEqual(j.update({ x: 50, y: 0 }, Object.assign({}, road, { dir: -1 })), null);
+pack.close();
+
+// its layer: under the speed sign, which is not sent again; gone with it and while a priority sign shows
+assert.strictEqual(passFrame(74).px.length, 74 * 2 * 74 * 2 * 4);
+const values = { show: 'both', hudSize: 88, hudX: 0, hudY: 0, clusterSize: 110, clusterX: 0, clusterY: 0, junctionHud: true, junctionCluster: true };
+const out = new Outputs('t', null, { get: (k) => values[k] }), layers = {}, calls = [];
+let ref = 0;
+out.cr = Object.assign(new EventEmitter(), { ready: true,
+    image(o) { layers[++ref] = Object.assign({}, o); return ref; },
+    set(r, o) { Object.assign(layers[r], o); }, pixels(r) { calls.push(r); }, drop(r) { delete layers[r]; } });
+out.panelAvailable = true;
+out.update({ limit: 50 }, 1);
+const sign = out.layers.hud;
+calls.length = 0;
+out.update({ limit: 50, noOvertaking: true }, 2);
+const pass = layers[out.layers.hudPass.ref], place = sign.place;
+assert.ok(calls.indexOf(sign.ref) < 0 && calls.length === 2);
+assert.ok(pass.class === 'alert' && pass.y > place.y + place.h && pass.w === passSize(88) && Math.abs(pass.x + pass.w / 2 - place.x - place.w / 2) <= 1);
+assert.strictEqual(layers[out.layers.panelPass.ref].class, 'overlay');
+calls.length = 0;
+out.update({ limit: 50, noOvertaking: true, camera: '200 m' }, 3);
+const cluster = layers[out.layers.panelPass.ref], camera = layers[out.layers.panel.ref];
+assert.ok(cluster.visible === 1 && Math.abs(cluster.x + cluster.w / 2 - (camera.x + camera.w - 55)) <= 1, 'under the disc, not under the camera pill');
+values.hudY = 140;
+out.update({ limit: 50, noOvertaking: true }, 4);
+assert.ok(pass.visible === 1 && pass.y + pass.h < out.layers.hud.place.y, 'no room below: above');
+out.update({ limit: 50, noOvertaking: true, next: { limit: 30, text: '100 m' } }, 5);
+assert.strictEqual(pass.visible, 0, 'the next limit keeps its place above');
+values.hudY = 0;
+out.update({ limit: 50, noOvertaking: true }, 6);
+assert.strictEqual(pass.visible, 1);
+out.junction = { kind: 'yield', metres: 40 }; out.fade = { from: 1, to: 1, at: 0 };
+out._apply(1000);
+assert.strictEqual(pass.visible, 0, 'a priority sign takes over');
+out.junction = out.fade = null;
+out.update({ limit: 50 }, 7);
+assert.strictEqual(pass.visible, 0);
+console.log('No overtaking and priority signs beyond the way: verified');

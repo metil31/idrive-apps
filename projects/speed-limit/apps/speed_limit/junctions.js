@@ -1,6 +1,6 @@
 'use strict';
 
-const { groundScale } = require('./limitpack');
+const { F, groundScale } = require('./limitpack');
 
 const RANGE = 90;
 const DEMO = { yield: 60, stop: 40 };
@@ -18,6 +18,14 @@ function project(points, x, y) {
         measured += length;
     }
     return { along: chosen, off: best, length: measured };
+}
+
+/** The points in the direction driven. */
+function driven(points, dir) {
+    if (dir > 0) return points;
+    const out = [];
+    for (let i = points.length - 2; i >= 0; i -= 2) out.push(points[i], points[i + 1]);
+    return out;
 }
 
 function distance(pack, fix, road, marker) {
@@ -49,8 +57,12 @@ function distance(pack, fix, road, marker) {
 }
 
 class Junctions {
-    constructor(pack, records) {
+    /** ahead (ahead.js, optional): finds the road's continuation, for a sign just past the start of the next way. */
+    constructor(pack, records, ahead) {
         this.pack = pack;
+        this.ahead = ahead || null;
+        this.nextKey = '';
+        this.nextFound = null;
         this.byWay = new Map();
         for (const item of records) {
             if (!this.byWay.has(item[0])) this.byWay.set(item[0], []);
@@ -59,14 +71,50 @@ class Junctions {
         this.last = null;
     }
 
+    /** The first sign on the ways the road goes on with: { item, after (ground metres past this piece's end) } or null. */
+    _beyond(road) {
+        const key = road.piece + ':' + road.dir;
+        if (key === this.nextKey) return this.nextFound;
+        this.nextKey = key;
+        this.nextFound = null;
+        let P = this.pack.piece(road.piece), dir = road.dir, after = 0;
+        const start = this.pack.points(road.piece), scale = groundScale(start[1]);
+        let points = start;
+        for (let i = 0; i < 12 && after <= RANGE; i++) {
+            const next = this.ahead._next(P, driven(points, dir));
+            if (!next || (next.P.flags & F.ROUNDABOUT)) return null;
+            P = next.P; dir = next.dir; points = this.pack.points(P.id);
+            let best = null;
+            for (const item of (P.way !== road.way && this.byWay.get(P.way)) || []) {
+                if (item[1] !== dir) continue;
+                const at = project(points, item[3], item[4]);
+                if (at.off * scale > 3) continue;
+                const along = (dir > 0 ? at.along : at.length - at.along) * scale;
+                if (!best || along < best.along) best = { item, along };
+            }
+            if (best) return (this.nextFound = { item: best.item, after: after + best.along });
+            after += project(points, points[0], points[1]).length * scale;
+        }
+        return null;
+    }
+
     update(fix, road) {
         let best = null;
-        const onWay = fix && road && road.state === 'match' && road.junctionMatch && this.byWay.get(road.way);
+        const sure = fix && road && road.state === 'match' && road.junctionMatch;
+        const onWay = sure && this.byWay.get(road.way);
         if (onWay) {
             for (const item of onWay) {
                 if (item[1] !== road.dir) continue;
                 const metres = distance(this.pack, fix, road, item);
                 if (metres !== null && (!best || metres < best.metres)) best = { item, metres };
+            }
+        }
+        if (sure && !best && this.ahead && road.dir) {
+            const next = this._beyond(road);
+            if (next) {
+                const at = project(this.pack.points(road.piece), fix.x, fix.y);
+                const metres = (road.dir > 0 ? at.length - at.along : at.along) * groundScale(fix.y) + next.after;
+                if (metres > 3 && metres <= RANGE) best = { item: next.item, metres };
             }
         }
         const same = !!best && this.last === best.item;
@@ -79,4 +127,4 @@ function demoAllowed(condition, speed) {
     return (condition === 7 || condition === 10) && Number.isFinite(speed) && speed >= 0 && speed < 0.5;
 }
 
-module.exports = { Junctions, DEMO, demoAllowed, project };
+module.exports = { Junctions, DEMO, demoAllowed, project, driven };

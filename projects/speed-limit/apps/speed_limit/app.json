@@ -1,8 +1,8 @@
 {
   "id": "speed_limit",
   "title": "Speed Limit Romania",
-  "description": "Offline speed limits and priority signs from OpenStreetMap Romania.",
-  "version": "1.4.0",
+  "description": "Offline speed limits, priority and no-overtaking signs from OpenStreetMap and Mapillary.",
+  "version": "1.5.0",
   "requires": {"waze-eta-reader": "0.3.4"},
   "language": "en",
   "vendor": "custom",
@@ -93,6 +93,7 @@
           ]
         ],
         ["checkbox", "SL_NEXT", "Show the next limit ahead"],
+        ["checkbox", "SL_PASS", "Show no overtaking"],
         [
           "text",
           "SL_LIMIT",
@@ -252,6 +253,7 @@
         ["checkbox", "SL_JUNCTION_CL", "Show give way and STOP on cluster"],
         ["button", "SL_DEMO_LIMIT", "Demo speed limit"],
         ["button", "SL_DEMO_CAMERA", "Demo speed camera"],
+        ["button", "SL_DEMO_PASS", "Demo no overtaking"],
         ["button", "SL_JUNCTION_YIELD", "Demo give way"],
         ["button", "SL_JUNCTION_STOP", "Demo STOP"],
         ["button", "SL_JUNCTION_END", "Stop demo"],
@@ -397,6 +399,13 @@
     {
       "key": "nextLimit",
       "label": "Show the next limit ahead",
+      "type": "bool",
+      "default": true,
+      "hidden": true
+    },
+    {
+      "key": "noOvertaking",
+      "label": "Show no overtaking",
       "type": "bool",
       "default": true,
       "hidden": true
@@ -636,6 +645,7 @@
       "SL_OVER": ["Semn rosu peste limita", ["Oprit", "+5 km/h", "+10 km/h", "+15 km/h", "+20 km/h"]],
       "SL_NOLIMIT": ["Cand limita lipseste", ["Ascunde semnul", "Afiseaza ---"]],
       "SL_NEXT": ["Arata limita urmatoare"],
+      "SL_PASS": ["Arata depasirea interzisa"],
       "SL_CAMS": ["Camere de viteza", ["Avertizeaza", "Oprit"]],
       "SL_LIMIT": ["Limita de viteza: -"],
       "SL_HEAD_ROAD": ["Drumul curent"],
@@ -669,6 +679,7 @@
       "SL_JUNCTION_CL": ["Cedeaza trecerea si STOP in bord"],
       "SL_DEMO_LIMIT": ["Demo limita de viteza"],
       "SL_DEMO_CAMERA": ["Demo radar"],
+      "SL_DEMO_PASS": ["Demo depasire interzisa"],
       "SL_JUNCTION_YIELD": ["Demo Cedeaza trecerea"],
       "SL_JUNCTION_STOP": ["Demo STOP"],
       "SL_JUNCTION_END": ["Opreste demo"],
