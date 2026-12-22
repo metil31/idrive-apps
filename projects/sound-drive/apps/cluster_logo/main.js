@@ -8,13 +8,14 @@ const { watchRetry } = require('./kit/watch-retry');
 const { driveProfiles } = require('./kit/drive-profile');
 const { ClusterRender } = require('./cluster_render_client');
 const { plan, draw } = require('./badge');
-const { drawOverlay, overlayPadding } = require('./badge-overlay');
+const { drawOverlay, overlayPadding, hatFor } = require('./badge-overlay');
 
 const PANEL = { w: 1920, h: 720, x: 960, y: 83 };
 const SIZES = [14, 18, 22, 26, 30, 34, 38, 44, 50, 56];
 const CONDITION = 'de.bmw.infrastructure.VehicleCondition';
 const DIRECTIONS = [['LEFT', 'x', -10], ['RIGHT', 'x', 10], ['UP', 'y', -10], ['DOWN', 'y', 10]];
 const DEFAULT_SIZE = 4;
+const TONE_KEYS = ['light', 'medium', 'dark'];
 // what each driving mode keeps of its own: Sport's values are the settings themselves, Comfort's are its own
 const PROFILE = { keys: ['enabled', 'logo', 'x', 'y', 'size'], enables: ['enabled'] };
 
@@ -28,6 +29,11 @@ function placement(settings, art) {
     const x = Math.max(0, Math.min(PANEL.w - w, Math.round(PANEL.x + (Number(settings.get('x')) || 0) - w / 2)));
     const y = Math.max(0, Math.min(PANEL.h - h, Math.round(PANEL.y + (Number(settings.get('y')) || 0) - h / 2)));
     return { x, y, w, h };
+}
+
+function toneOf(settings) {
+    const tone = settings.get('silver');
+    return TONE_KEYS.includes(tone) ? tone : 'medium';
 }
 
 function catalog(spec) {
@@ -45,7 +51,7 @@ function background(ctx) {
     const { app, signals, log, spec } = ctx;
     const settings = driveProfiles(ctx, PROFILE).live;
     const models = new Set([].concat(...catalog(spec).map(item => item[3].slice(1))));
-    let ready = false, client, layer, art, master, overlay, lastLogo, stopped = false;
+    let ready = false, client, layer, art, master, overlay, lastLook, stopped = false;
     const demo = displayPreview(signals, log, () => ready && !stopped, refresh);
 
     function close() {
@@ -66,21 +72,23 @@ function background(ctx) {
         }
         if (!client.ready || !String(client.targets).split(',').includes('panel:1920x720')) return;
         const logo = selectedLogo(settings, models);
-        if (lastLogo !== logo) {
+        const tone = toneOf(settings), hat = settings.get('christmasHat') === true;
+        const look = [logo, tone, hat].join('|');
+        if (lastLook !== look) {
             art = plan(logo);
-            master = draw(art);
+            master = draw(art, tone);
             overlay = null;
-            lastLogo = logo;
+            lastLook = look;
         }
         const { x, y, w, h } = placement(settings, art);
         const pad = overlayPadding(h);
         const rect = { x: x - pad, y: y - pad, w: w + 2 * pad, h: h + 2 * pad };
-        if (layer && (layer.logo !== logo || layer.rect.h !== rect.h)) {
+        if (layer && (layer.look !== look || layer.rect.h !== rect.h)) {
             client.drop(layer.ref);
             layer = null;
         }
         if (!layer) {
-            if (!overlay || overlay.h !== rect.h) overlay = drawOverlay(master, w, h);
+            if (!overlay || overlay.h !== rect.h) overlay = drawOverlay(master, w, h, hat ? hatFor(art, h) : null);
             const ref = client.image(Object.assign({
                 target: 'panel', klass: 'overlay', z: 12, iw: overlay.w, ih: overlay.h,
                 sampling: 'bilinear', contend: 0, yield: 1,
@@ -88,7 +96,7 @@ function background(ctx) {
             if (!ref) return;
             const { d } = overlay;
             if (client.pixels(ref, null, Buffer.from(d.buffer, d.byteOffset, d.byteLength))) {
-                layer = { ref, logo, rect };
+                layer = { ref, look, rect };
             } else {
                 client.drop(ref);
             }
@@ -136,6 +144,8 @@ function start(ctx) {
     for (const [, id, , values] of groups) {
         ui.onClick(id, ({ row }) => { if (row > 0 && values[row]) settings.set('logo', values[row]); });
     }
+    ui.onClick('CL_HAT', () => settings.set('christmasHat', settings.get('christmasHat') !== true));
+    ui.onClick('CL_SILVER', ({ row }) => { if (TONE_KEYS[row]) settings.set('silver', TONE_KEYS[row]); });
     const slider = ui.comp('CL_SIZE');
     if (slider) slider.on('changed', step => { if (Number.isInteger(step) && SIZES[step]) settings.set('size', step); });
 
@@ -169,6 +179,8 @@ function start(ctx) {
         for (const [, id, , values] of groups) {
             write(id, Math.max(0, values.indexOf(logo)), value => ui.selected(id, value));
         }
+        write('CL_HAT', settings.get('christmasHat') === true, value => ui.checked('CL_HAT', value));
+        write('CL_SILVER', TONE_KEYS.indexOf(toneOf(settings)), value => ui.selected('CL_SILVER', value));
         write('CL_SIZE', step, value => {
             ui.cells('CL_SIZE', 0, { TextDescription: t('Height ', 'Inaltime ') + SIZES[value] + ' px' });
             if (slider && slider.setStepValue) slider.setStepValue(value);

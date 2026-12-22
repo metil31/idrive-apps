@@ -1,6 +1,7 @@
 'use strict';
 
 const { Canvas } = require('./kit/canvas');
+const { drawHat, WIDTH, HEIGHT, REST } = require('./hat');
 
 // Downsample the master texture by covered area, weighting RGB by opacity.
 function downsample(master, width, height) {
@@ -79,7 +80,16 @@ function overlayPadding(height) {
     return Math.ceil(height * 1.8);
 }
 
-function drawOverlay(master, width, height) {
+/** The hat for a badge this high, with its brim on the badge's top edge at hatX: { image, x, y } from the badge's corner. */
+function hatFor(art, height) {
+    const unit = height / art.height;
+    const w = Math.round(WIDTH * unit), h = Math.round(HEIGHT * unit);
+    return { image: downsample(drawHat(4), w, h),
+        x: Math.round((art.hatX - REST[0]) * unit), y: Math.round((1 - REST[1]) * unit) };
+}
+
+/** hat (hatFor, optional) is drawn in the margin above: the badge keeps its place and size. */
+function drawOverlay(master, width, height, hat) {
     const badge = downsample(master, width, height);
     const pad = overlayPadding(height);
     const canvas = new Canvas(width + 2 * pad, height + 2 * pad);
@@ -103,9 +113,11 @@ function drawOverlay(master, width, height) {
         const to = ((pad + y + 2) * outline.w + pad + 1) * 4;
         outline.d.set(badge.d.subarray(from, from + width * 4), to);
     }
+    if (hat) outline.blit(hat.image, pad + hat.x + 1, pad + hat.y + 2);
     blendMask(canvas, outline, 1.7, [0, 0, 5, 212]);
     canvas.blit(badge, pad, pad);
+    if (hat) canvas.blit(hat.image, pad + hat.x, pad + hat.y);
     return canvas;
 }
 
-module.exports = { drawOverlay, overlayPadding };
+module.exports = { drawOverlay, hatFor, overlayPadding };

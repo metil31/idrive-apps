@@ -33,6 +33,8 @@ const STRIPES = [
     [65, 33, ['#c72f40', '#f4737d', '#de3549', '#ba2339', '#9d1c30']],
 ];
 const SILVER = ['#afb0b2', '#c5c6c8', '#e7e8ea', '#ececed', '#c4c5c8', '#a8aaae', '#b6b7ba', '#a5a7aa'];
+// How much of the light silver each tone keeps.
+const TONES = { light: 1, medium: 0.84, dark: 0.68 };
 const HEIGHT = 88;
 const MAX_SCALE = 4;
 const MAX_TEXTURE_WIDTH = 1920;
@@ -52,7 +54,7 @@ function plan(label) {
     if (!match) throw new Error('Unknown emblem ' + label);
     const [, main, suffix] = match;
     const shapes = [];
-    let x = mht ? 3 + MHT_INSET / MHT_SCALE : 3;
+    let x = mht ? 3 + MHT_INSET / MHT_SCALE : 3, hatX = 0;
     for (const char of main) {
         if (char === ' ') { x += 14; continue; }
         if (char === 'M') {
@@ -61,6 +63,7 @@ function plan(label) {
                     paths: ['0,82 48,0 ' + (48 + width) + ',0 ' + width + ',82'] });
             }
             x += 98;
+            if (!hatX) hatX = x + 84;           // over the top of the first M
         }
         const [width, ...paths] = GLYPHS[char];
         shapes.push({ x, paths, colors: SILVER });
@@ -69,17 +72,18 @@ function plan(label) {
     if (mht) {
         const iw = Math.round((x - 9) * MHT_SCALE) + 56 - MHT_INSET;
         const ih = MHT_PLATE_TOP + MHT_PLATE_HEIGHT + 13;
-        return { width: iw / MHT_SCALE, height: ih / MHT_SCALE, iw, ih, scale: MHT_SCALE, shapes, mht };
+        return { width: iw / MHT_SCALE, height: ih / MHT_SCALE, iw, ih, scale: MHT_SCALE, shapes, mht, hatX };
     }
     const suffixX = x + 6;
     const width = Math.ceil(suffix ? suffixX + measure.textWidth(suffix.toUpperCase(), 35, TITLE) + 6 : x - 10);
     const height = misu ? HEIGHT + 17 : HEIGHT;
     const scale = Math.min(MAX_SCALE, MAX_TEXTURE_WIDTH / width, MAX_TEXTURE_HEIGHT / height);
     return { width, height, iw: Math.min(MAX_TEXTURE_WIDTH, Math.ceil(width * scale)), ih: Math.ceil(height * scale),
-        scale, shapes, suffix, suffixX };
+        scale, shapes, suffix, suffixX, hatX };
 }
 
-function paintShape(pixels, width, shape, scale) {
+function paintShape(pixels, width, shape, scale, tone) {
+    const keep = shape.colors === SILVER ? tone : 1;
     const paths = shape.paths.map(path => path.split(' ').map(pair => pair.split(',').map(Number)));
     const bottom = Math.max(...paths.map(points => Math.max(...points.map(point => point[1]))));
     for (let row = 0; row < Math.floor(bottom * scale); row++) {
@@ -111,7 +115,7 @@ function paintShape(pixels, width, shape, scale) {
                 const existing = pixels[dest + 3] / 255;
                 const alpha = Math.min(1, existing + coverage);
                 for (let channel = 0; channel < 3; channel++) {
-                    pixels[dest + channel] = Math.round((pixels[dest + channel] * existing + Math.min(255, color[channel] + brush + edge - faceShade + reflection) * coverage) / (existing + coverage));
+                    pixels[dest + channel] = Math.round((pixels[dest + channel] * existing + Math.min(255, color[channel] + brush + edge - faceShade + reflection) * keep * coverage) / (existing + coverage));
                 }
                 pixels[dest + 3] = Math.round(255 * alpha);
             }
@@ -157,12 +161,13 @@ function drawMhtPlate(canvas) {
     }
 }
 
-function draw(art) {
+function draw(art, toneName = 'light') {
+    const tone = TONES[toneName] || 1;
     const canvas = new Canvas(art.iw, art.ih);
-    for (const shape of art.shapes) paintShape(canvas.d, canvas.w, shape, art.scale);
+    for (const shape of art.shapes) paintShape(canvas.d, canvas.w, shape, art.scale, tone);
     if (art.mht) drawMhtPlate(canvas);
-    if (art.suffix) canvas.text(art.suffix.toUpperCase(), art.suffixX * art.scale, 63 * art.scale, 35 * art.scale, '#c9ccd4', TITLE);
+    if (art.suffix) canvas.text(art.suffix.toUpperCase(), art.suffixX * art.scale, 63 * art.scale, 35 * art.scale, [201, 204, 212].map(value => Math.round(value * tone)).concat(255), TITLE);
     return canvas;
 }
 
-module.exports = { plan, draw };
+module.exports = { plan, draw, TONES };

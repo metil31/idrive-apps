@@ -78,6 +78,26 @@ assert.strictEqual(alpha(0, 0), 0);
 assert(alpha(Math.floor(card.w / 2), pad - 1) >= 180, 'the map darkens immediately above the badge');
 assert(alpha(Math.floor(card.w / 2), pad - 20) < 70, 'the shadow feathers out into the map');
 
+// the hat stays inside the margin above every badge and changes nothing else; the darker tones only darken the silver
+for (const model of models) {
+    const art = badge.plan(model), hat = overlay.hatFor(art, 30), w = Math.round(art.width * 30 / art.height);
+    assert(hat.x > 0 && hat.x + hat.image.w < w + pad && hat.y + pad >= 0 && hat.y < 0 && hat.y + hat.image.h < 15, model + ': the hat sits on top');
+}
+const width = Math.round(m340i.width * 30 / m340i.height);
+const hatted = overlay.drawOverlay(badge.draw(m340i), width, 30, overlay.hatFor(m340i, 30));
+assert.deepStrictEqual([hatted.w, hatted.h], [card.w, card.h]);
+const foot = (pad + 24) * card.w * 4;
+assert(hatted.d.subarray(foot).every((value, index) => Math.abs(value - card.d[foot + index]) <= 1), 'the badge below the hat is unchanged');
+const levels = ['light', 'medium', 'dark'].map(tone => {
+    const { d } = badge.draw(m340i, tone);
+    let grey = 0, colour = 0;
+    for (let i = 0; i < d.length; i += 4) {
+        if (Math.abs(d[i] - d[i + 2]) < 12) grey += d[i]; else colour += d[i] + d[i + 2];
+    }
+    return [grey, colour];
+});
+assert(levels[0][0] > levels[1][0] && levels[1][0] > levels[2][0]);
+assert(Math.abs(levels[0][1] / levels[2][1] - 1) < 0.02, 'the stripes keep their colours');
 
 async function main() {
     const app = new EventEmitter();
@@ -126,6 +146,18 @@ async function main() {
     assert.strictEqual(resize[1].h, resize[1].ih);
     assert.strictEqual(render.calls.filter(call => call[0] === 'pixels').length, 2, 'resize regenerates a pixel-sized texture');
     actions.CL_RESET();
+    const before = render.calls.filter(call => call[0] === 'image').slice(-1)[0][1];
+    assert.strictEqual(values.get('christmasHat'), false, 'the hat is off until chosen');
+    actions.CL_HAT();
+    assert.strictEqual(values.get('christmasHat'), true);
+    assert.deepStrictEqual(render.calls.slice(-3).map(call => call[0]), ['drop', 'image', 'pixels']);
+    const wearing = render.calls.slice(-2)[0][1];
+    assert.deepStrictEqual([wearing.w, wearing.h], [before.w, before.h], 'the badge does not move or grow');
+    actions.CL_HAT();
+    assert.strictEqual(values.get('christmasHat'), false);
+    actions.CL_SILVER({ row: 2 });
+    assert.strictEqual(values.get('silver'), 'dark');
+    assert.deepStrictEqual(render.calls.slice(-3).map(call => call[0]), ['drop', 'image', 'pixels']);
     assert.deepStrictEqual([values.get('x'), values.get('y')], [0, 0]);
     settings.set('logo', 'M3 CRT');
     const [replacement] = render.calls.slice(-2);
