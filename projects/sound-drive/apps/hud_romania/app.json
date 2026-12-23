@@ -2,7 +2,7 @@
   "id": "hud_romania",
   "title": "Metil's HUD Apps",
   "description": "Turn signals and CarPlay arrival on HUD, media on HUD and the instrument cluster, and the NAV and MAP keys opening CarPlay.",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -17,7 +17,8 @@
       "statusFESVehicleDynamicSwitchHMI": "rs"
     },
     "de.bmw.infrastructure.VehicleCondition": {"_optional": "Vehicle READY state", "VehicleCondition": "rs"},
-    "de.bmw.body.Light": {"_optional": "Turn signals and hazard lights", "StatusFunctionsIndicators": "s", "StatusFunctionsIndicators2": "s"},
+    "de.bmw.body.Light": {"_optional": "Turn signals and hazard lights", "StatusFunctionsIndicators": "s", "StatusFunctionsIndicators2": "s", "Indicators": "s"},
+    "de.bmw.infotainment.vehicle.CDS2": {"_optional": "The beat of the turn signal lamps", "statusIndicate": "s"},
     "de.bmw.infotainment.navigation.projectedmodeguiding.ProjectedModeGuiding": {"_instances": "Main_Instance", "_optional": "CarPlay arrival estimates", "waypoints": "s"},
     "de.bmw.infotainment.navigation.guiding.Guidance": {"_instances": "Main_Instance", "_optional": "Projected route provider", "guidingProvider": "rs"},
     "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
@@ -97,6 +98,7 @@
         ["text", "HR_IND_DEMO_STATUS", "Demo requires READY and standstill"],
         ["button", "HR_IND_DEMO_STOP", "Stop demo"],
         ["checkbox", "HR_IND", "Show turn signals and hazards"],
+        ["dropdown", "HR_SHIFT", "Arrows against the cluster", ["150 ms earlier", "100 ms earlier", "50 ms earlier", "Together", "50 ms later", "100 ms later", "150 ms later"]],
         ["checkbox", "HR_STREAKS", "M streaks in Sport and XtraBoost"],
         ["text", "HR_IND_STATUS", "Indicators inactive"],
         ["button", "HR_IND_DEMO", "Demo turn signals"],
@@ -148,6 +150,7 @@
       "hidden": true
     },
     {"key": "indicators", "label": "Semnalizari si avarii", "type": "bool", "default": true, "hidden": true},
+    {"key": "indicatorShift", "label": "Sageti fata de bord", "type": "number", "unit": "ms", "default": 0, "hidden": true},
     {"key": "indicatorX", "label": "Sageti stanga / dreapta", "type": "number", "unit": "px", "default": 0, "hidden": true},
     {"key": "indicatorY", "label": "Sageti sus / jos", "type": "number", "unit": "px", "default": 286, "hidden": true},
     {"key": "indicatorGap", "label": "Distanta intre sageti", "type": "number", "unit": "px", "default": 362, "hidden": true},
@@ -243,6 +246,7 @@
       "MR_HUD_DEMO": ["Demo media pe HUD"],
       "MR_CL_DEMO": ["Demo media in bord"],
       "HR_IND": ["Afiseaza semnalizarile si avariile"],
+      "HR_SHIFT": ["Sagetile fata de bord", ["Cu 150 ms mai devreme", "Cu 100 ms mai devreme", "Cu 50 ms mai devreme", "Odata cu bordul", "Cu 50 ms mai tarziu", "Cu 100 ms mai tarziu", "Cu 150 ms mai tarziu"]],
       "HR_STREAKS": ["Dara M in Sport si XtraBoost"],
       "HR_IND_STATUS": ["Semnalizari inactive"],
       "HR_POSITION": ["Pozitie"],

@@ -1,6 +1,7 @@
 'use strict';
 
-const { indicator, unwrap, field, number, restOf, CYCLE_MS } = require('./kit/indicators');
+const { indicator, unwrap, field, number, restOf } = require('./kit/indicators');
+const { BlinkClock } = require('./kit/blink-clock');
 const { NEAR, FRAME_MS } = require('./kit/arrival-flag');
 
 const MOVE_MS = 40;
@@ -76,7 +77,7 @@ class HudState {
         this.routeAt = null;
         this.signal = 'off';
         this.signalAt = 0;
-        this.blinkAt = 0;
+        this.beat = new BlinkClock();
         this.left = null;       // { direction, at }: a turn signal that has just gone off
     }
 
@@ -150,18 +151,20 @@ class HudState {
 
     setIndicator(v, now) {
         const next = indicator(v);
-        if (!next) return;
-        if (next !== this.signal || !fresh(now, this.signalAt, INDICATOR_MS)) this.blinkAt = now;
+        if (!next) return null;
+        if (next !== this.signal || !fresh(now, this.signalAt, INDICATOR_MS)) this.beat.start(now);
         if (next !== 'off') this.left = null;
         else if (this.signal === 'left' || this.signal === 'right') this.left = fresh(now, this.signalAt, INDICATOR_MS) ? { direction: this.signal, at: now } : null;
         this.signal = next;
         this.signalAt = now;
+        return next;
     }
 
     view(now, settings) {
         const direction = this.awake && settings.get('indicators') && fresh(now, this.signalAt, INDICATOR_MS)
             ? this.signal : 'off';
-        const phase = (now - this.blinkAt) % CYCLE_MS, route = this.route;
+        const shift = Number(settings.get('indicatorShift')) || 0;       // the arrows later or earlier than the lamps
+        const phase = this.beat.phase(now - shift), route = this.route;
         const shown = this.awake && settings.get('eta') && this.carplayRoute() && route && fresh(now, this.routeAt, ETA_MS);
         const gone = this.left && this.awake && settings.get('indicators') ? (now - this.left.at) / LEAVE_MS : 1;
         return { direction, phase, leaving: gone >= 0 && gone < 1 ? { direction: this.left.direction, part: gone } : null,

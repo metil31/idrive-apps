@@ -16,6 +16,7 @@ const { Decor, topEdge, pack, LIGHTS } = require('./decor');
 const { shineFrame, SHINE_MS, STRIPES_MS } = require('./shine');
 const { snowCap } = require('./snow-cap');
 const { indicator, CYCLE_MS } = require('./kit/indicators');
+const { BlinkClock, beatWatches } = require('./kit/blink-clock');
 const { GLOWS, glowColor, drawGlow, glowOnTheWay, LEAVE_MS, IGNITE_MS, breath, streakBox, drawStreaks, paceOf, runsAt, RUN_MS } = require('./boost');
 
 const PANEL = { w: 1920, h: 720, x: 960, y: 83 };
@@ -34,7 +35,7 @@ const STRIPES_EVERY_MS = 240000, SWAY_EVERY_MS = [8000, 14000], SWAY_MS = 2600, 
 const BREEZE = 0.05, WIND_KMH = 120, GUST_MS = 1200, FLUTTER_MS = 160;
 const PREVIEW_PACE = 0.6;       // the streaks' in the preview and until the speed is known
 const SIGNAL_MS = 8000;
-const LIGHT = 'de.bmw.body.Light', SPEED = 'de.bmw.infotainment.vehicle.Vehicle2', KMH = 0.015625;
+const SPEED = 'de.bmw.infotainment.vehicle.Vehicle2', KMH = 0.015625;
 // what each driving mode keeps of its own: Sport's values are the settings themselves, Comfort's are its own
 const PROFILE = { keys: ['enabled', 'logo', 'x', 'y', 'size'], enables: ['enabled'], cluster: 'all', groups: true };
 // how strong the effects are: the glow, the streaks, the number of flakes
@@ -112,7 +113,7 @@ function background(ctx) {
     let decor = null, shine = null, shineDue = true, wasBoost = false, wasDemo = false;
     let quiet = null, swinging = null, tail = 0, wind = 0, stripesAt = 0, swayAt = 0, ignited = false;
     let speedWatch = null, kmh = null;
-    const signal = { direction: 'off', since: 0, at: 0 };
+    const signal = { direction: 'off', at: 0 }, beat = new BlinkClock();
     let glow = null, streaks = null, streaksUntil = 0;
     let arrival = null, arrived = false;        // the badge puts itself together once each time the car is switched on
     let show = null;                    // the full preview: { steps, index, from, timer, ignited }
@@ -498,14 +499,15 @@ function background(ctx) {
 
     function indicate(value) {
         const direction = indicator(value), at = Date.now();
-        if (!direction) return;
-        if (direction !== signal.direction || at - signal.at > SIGNAL_MS) signal.since = at;
+        if (!direction) return null;
+        if (direction !== signal.direction || at - signal.at > SIGNAL_MS) beat.start(at);
         Object.assign(signal, { direction, at });
+        return direction;
     }
     function signalling() {
         const at = Date.now();
         if (show) return step().signal ? { direction: step().signal, phase: (at - show.from) % CYCLE_MS } : null;
-        return signal.direction === 'off' || at - signal.at > SIGNAL_MS ? null : { direction: signal.direction, phase: (at - signal.since) % CYCLE_MS };
+        return signal.direction === 'off' || at - signal.at > SIGNAL_MS ? null : { direction: signal.direction, phase: beat.phase(at) };
     }
 
     function updateReady(value) {
@@ -519,12 +521,12 @@ function background(ctx) {
     const watch = watchRetry(signals, CONDITION, '1', {
         VehicleCondition: value => updateReady(conditionOf(value && value.statusConditionVehicle) === 10),
     }, log, { onAvailability: available => { if (!available) updateReady(false); } });
-    const light = watchRetry(signals, LIGHT, '1', { StatusFunctionsIndicators: indicate, StatusFunctionsIndicators2: indicate }, log);
+    const lamps = beatWatches(beat, indicate, Date.now).map(([iface, instance, handlers]) => watchRetry(signals, iface, instance, handlers, log));
     settings.onChange(refresh);
     app.on('shutdown', () => {
         stopped = true;
         demo.stop();
-        light.stop();
+        lamps.forEach(watch => watch.stop());
         watch.stop();
         close();
     });

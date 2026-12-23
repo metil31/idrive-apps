@@ -7,7 +7,8 @@
  *   fill(phase)      -> { part, light }: how far a dynamic turn signal is filled and how bright it is, phase in ms
  *   pulse(phase)     -> the brightness of the hazards, both sides swelling together
  */
-const HALF_MS = 400, CYCLE_MS = 2 * HALF_MS, FILL_MS = 240, OUT_MS = 120;
+// drawn over a cycle of this length; blink-clock.js fits it to the car's own
+const HALF_MS = 330, CYCLE_MS = 2 * HALF_MS, FILL_MS = 200, OUT_MS = 100;
 const LEFT = [7, 9, 18, 20, 22];
 const RIGHT = [8, 10, 19, 21, 23];
 const MANUAL = {

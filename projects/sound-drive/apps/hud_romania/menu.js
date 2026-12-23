@@ -12,6 +12,15 @@ const LABELS = { left: ['Left', 'Stanga'], right: ['Right', 'Dreapta'], both: ['
 
 /** The HUD renderer row: connected, and what the renderer says of our layers when they aren't seen
  * (under another app's exclusive layer, or waiting for a scene another app put on the HUD). */
+const SHIFTS = [-150, -100, -50, 0, 50, 100, 150];
+const BEATS = { lamp: ['lamp', 'lampa'], cds: ['lamp (CDS)', 'lampa (CDS)'], repeat: ['signal', 'semnal'] };
+
+/** Where the arrows take the beat of the lamps from, and how long a flash lasts. */
+function beatText(service, t) {
+    const { source, period } = service && service.state ? service.state.beat : {};
+    return BEATS[source] ? ' · ' + Math.round(period) + ' ms, ' + t(...BEATS[source]) : '';
+}
+
 function rendererText(s, t) {
     if (!s) return t('Waiting for HUD', 'HUD in asteptare');
     if (!s.out.client) return t('HUD: nothing to show (start a demo)', 'HUD: nimic de afisat (porneste un demo)');
@@ -67,7 +76,8 @@ function wireMenu({ app, ui, settings, background, language, preview, renderDemo
             write('checked', 'HR_IND', !!settings.get('indicators'));
             write('checked', 'HR_STREAKS', settings.get('turnStreaks') !== false);
             // during the demo, what the renderer says of the HUD: shown, or why not
-            write('text', 'HR_IND_STATUS', preview && preview.selected() === 'indicators' ? rendererText(s, t) : t(...(LABELS[view.direction] || LABELS.off)));
+            write('text', 'HR_IND_STATUS', preview && preview.selected() === 'indicators' ? rendererText(s, t) : t(...(LABELS[view.direction] || LABELS.off)) + beatText(s, t));
+            write('selected', 'HR_SHIFT', Math.max(0, SHIFTS.indexOf(Number(settings.get('indicatorShift')) || 0)));
             write('text', 'HR_POSITION', t('Position: X ', 'Pozitie: X ') + get('indicatorX') + ', Y ' +
                 get('indicatorY') + t(' px · Gap ', ' px · Distanta ') + get('indicatorGap') + ' px');
             for (const [name, [key, delta]] of Object.entries(MOVES)) {
@@ -88,6 +98,7 @@ function wireMenu({ app, ui, settings, background, language, preview, renderDemo
             renderDemo('HUD_ETA', write);
         }
     }
+    ui.onClick('HR_SHIFT', ({ row }) => { if (SHIFTS[row] !== undefined) set('indicatorShift', SHIFTS[row]); });
     ui.onClick('HR_STREAKS', () => set('turnStreaks', settings.get('turnStreaks') === false));
     ui.onClick('HR_IND', () => set('indicators', !settings.get('indicators')));
     ui.onClick('HR_ETA', () => set('eta', !settings.get('eta')));

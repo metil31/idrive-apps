@@ -2,7 +2,7 @@
   "id": "cluster_logo",
   "title": "Cluster Logo",
   "description": "Adjustable satin-silver M badges on the full iDrive 7 instrument cluster.",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -24,7 +24,12 @@
     "de.bmw.body.Light": {
       "_optional": "Turn signals, for the Christmas lights to blink with",
       "StatusFunctionsIndicators": "s",
-      "StatusFunctionsIndicators2": "s"
+      "StatusFunctionsIndicators2": "s",
+      "Indicators": "s"
+    },
+    "de.bmw.infotainment.vehicle.CDS2": {
+      "_optional": "The beat of the turn signal lamps",
+      "statusIndicate": "s"
     },
     "de.bmw.infotainment.vehicle.Vehicle2": {
       "statusCarSpeed2": "rs"

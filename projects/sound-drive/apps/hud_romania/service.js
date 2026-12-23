@@ -2,10 +2,10 @@
 
 const { HudState, field, moment } = require('./hud-state');
 const { CYCLE_MS } = require('./kit/indicators');
+const { beatWatches } = require('./kit/blink-clock');
 const { HudOutput } = require('./hud-view');
 
 const CONDITION = 'de.bmw.infrastructure.VehicleCondition';
-const LIGHT = 'de.bmw.body.Light';
 const GUIDANCE = 'de.bmw.infotainment.navigation.projectedmodeguiding.ProjectedModeGuiding';
 const PROVIDER = 'de.bmw.infotainment.navigation.guiding.Guidance';
 const CARPLAY = 'de.bmw.infotainment.a4a.carplay.CarPlayManager';
@@ -72,10 +72,7 @@ function startService(ctx, deps) {
     watch(CONDITION, '1', {
         VehicleCondition: (v) => state.setReady(deps.conditionOf(field(v, 'statusConditionVehicle')) === 10),
     });
-    watch(LIGHT, '1', {
-        StatusFunctionsIndicators: (v) => state.setIndicator(v, now()),
-        StatusFunctionsIndicators2: (v) => state.setIndicator(v, now()),
-    });
+    beatWatches(state.beat, (v, at) => state.setIndicator(v, at), now).forEach(source => watch(...source));
     const flag = (key) => (v) => state.setFlag(key, v);
     watch(CARPLAY, 'CarPlayManagerInst1', {
         projectedGuidanceActive: flag('projectedGuidanceActive'),

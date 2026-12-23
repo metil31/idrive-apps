@@ -70,11 +70,14 @@ assert.strictEqual(projected.etaStatus(12), 'CarPlay sent an empty destination l
 state.setIndicator({ controlIndicateDirection: 3 }, 30);
 assert.deepStrictEqual(state.view(30, cfg), { direction: 'left', phase: 0, leaving: null, eta: '', arrival: null });
 assert.strictEqual(state.view(430, cfg).phase, 400);
+settings.indicatorShift = 50;
+assert.strictEqual(state.view(430, cfg).phase, 350, 'the arrows 50 ms later');
+delete settings.indicatorShift;
 // a dynamic signal: it fills, stays, goes out; the picture changes only while it moves
 const { fill, pulse } = require('../runtime/indicators');
-assert.deepStrictEqual([fill(0).part, fill(120).part, fill(300).part, fill(300).light, fill(600).light], [0, 0.5, 1, 1, 0]);
-assert.ok(pulse(400) === 1 && pulse(0) === 0.35);
-assert.deepStrictEqual([30, 330, 630].map(at => state.nextUpdate(at, state.view(at, cfg))), [40, 100, 200]);
+assert.deepStrictEqual([fill(0).part, fill(100).part, fill(300).part, fill(300).light, fill(600).light], [0, 0.5, 1, 1, 0]);
+assert.ok(pulse(330) === 1 && pulse(0) === 0.35);
+assert.deepStrictEqual([30, 330, 630].map(at => state.nextUpdate(at, state.view(at, cfg))), [40, 40, 60]);
 assert.strictEqual(state.view(30 + INDICATOR_MS, cfg).direction, 'off');
 assert.strictEqual(state.view(30 + INDICATOR_MS, cfg).leaving, null, 'a signal that got lost does not slide off');
 state.setIndicator({ controlIndicateDirection: 0 }, 1000);
@@ -121,7 +124,7 @@ try {
     assert.ok(service.view().eta.indexOf('18:42') !== -1, 'ETA can appear without opening the app');
     const before = cr.frames.length;
     cr.emit('disconnected');
-    clock += 400;
+    clock += 330;           // half a beat: the hazards at their brightest
     cfg.changed();
     assert.strictEqual(cr.frames.length, before, 'no writes until the renderer is ready again');
     cr.emit('ready');
@@ -140,7 +143,7 @@ try {
     clock += 10;
     watches.get('Light').StatusFunctionsIndicators({ controlIndicateDirection: 4 });
     const ink = () => { const { bytes } = cr.frames.filter(f => f.ref === 2).slice(-1)[0]; let n = 0; for (let i = 0; i < bytes.length; i += 4) if (bytes[i + 1] === 255 && bytes[i + 3] === 255) n++; return n; };
-    clock += 120; cfg.changed();
+    clock += 90; cfg.changed();
     const some = ink();
     clock += 200; cfg.changed();
     assert.ok(some > 50 && ink() > some * 1.5, 'the arrow fills: ' + [some, ink()]);
