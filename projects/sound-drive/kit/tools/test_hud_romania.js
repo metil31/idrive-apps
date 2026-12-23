@@ -151,7 +151,12 @@ try {
     assert.ok(tail && tail.x + tail.w <= arrow.x + 6 && tail.x > 400, 'streaks run off its tail');
     settings.turnStreaks = false; cfg.changed();
     assert.ok(cr.dropped.includes(4));
-    settings.turnStreaks = true; delete cfg.boost;
+    // every Sport mode has them too, the calm ones do not
+    settings.turnStreaks = true; cfg.boost = () => false; cfg.group = () => 'comfort'; cfg.changed();
+    assert.strictEqual(cr.specs.length, 4);
+    cfg.group = () => 'sport'; cfg.changed();
+    assert.strictEqual(cr.specs.length, 5);
+    delete cfg.boost; delete cfg.group; cfg.changed();
     // cancelled: the arrow slides off, one picture moved and faded
     const pictures = cr.frames.length;
     watches.get('Light').StatusFunctionsIndicators({ controlIndicateDirection: 0 });

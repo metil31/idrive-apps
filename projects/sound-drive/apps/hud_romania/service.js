@@ -13,6 +13,9 @@ const CARPLAY = 'de.bmw.infotainment.a4a.carplay.CarPlayManager';
 // the demo: a turn to each side, the hazards, then a turn as in XtraBoost
 const DEMO = [['left', false], ['right', false], ['both', false], ['right', true]], DEMO_MS = 4 * CYCLE_MS;
 
+/** XtraBoost and every Sport mode. */
+const sporty = settings => !!settings.boost && settings.boost() || !!settings.group && settings.group() === 'sport';
+
 function startService(ctx, deps) {
     const { signals, settings, log, app } = ctx;
     const now = deps.now || Date.now;
@@ -27,7 +30,7 @@ function startService(ctx, deps) {
         const at = now(), live = state.view(at, settings);
         const sample = deps.preview && deps.preview();
         let delay = state.nextUpdate(at, live);
-        live.boost = settings.get('turnStreaks') !== false && !!settings.boost && settings.boost();
+        live.boost = settings.get('turnStreaks') !== false && sporty(settings);
         if (sample !== 'indicators') demoAt = null;
         else {
             if (demoAt === null) demoAt = at;
