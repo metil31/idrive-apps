@@ -11,6 +11,7 @@ const { withFade } = require('./kit/fade-render');
 const ClusterRender = withFade(require('./cluster_render_client').ClusterRender);
 const { plan, draw } = require('./badge');
 const { drawOverlay, wearHat, overlayPadding, hatFor, downsample } = require('./badge-overlay');
+const { buildUp } = require('./build-up');
 const { Decor, topEdge, pack, LIGHTS } = require('./decor');
 const { shineFrame, SHINE_MS, STRIPES_MS } = require('./shine');
 const { snowCap } = require('./snow-cap');
@@ -43,7 +44,7 @@ const STRENGTH_KEYS = Object.keys(STRENGTHS), GLOW_KEYS = ['off'].concat(GLOWS);
 const GLOW_ROWS = [['CL_GLOW_SPORT', 'glowSport'], ['CL_GLOW_COMFORT', 'glowComfort'], ['CL_GLOW_ELECTRIC', 'glowElectric']];
 const GROUP_GLOW = { sport: 'glowSport', comfort: 'glowComfort', electric: 'glowElectric' };
 const DECOR_KEYS = ['christmasHat', 'snow', 'lights'];
-const SHOW_STEP_MS = 100;
+const SHOW_STEP_MS = 100, BUILD_STEP_MS = 50;
 
 function sizeStep(value) {
     return Number.isInteger(value) && SIZES[value] ? value : DEFAULT_SIZE;
@@ -113,6 +114,7 @@ function background(ctx) {
     let speedWatch = null, kmh = null;
     const signal = { direction: 'off', since: 0, at: 0 };
     let glow = null, streaks = null, streaksUntil = 0;
+    let arrival = null, arrived = false;        // the badge puts itself together once each time the car is switched on
     let show = null;                    // the full preview: { steps, index, from, timer, ignited }
     const pictures = new Map();         // look and height -> { overlay, badge, hatImage }: a change of mode redraws nothing twice
     const demo = displayPreview(signals, log, () => ready && !stopped, refresh);
@@ -134,7 +136,15 @@ function background(ctx) {
     /** Runs with the preview's own rules: only while the car stands still, and stops by itself. */
     function startShow() {
         show = { steps: showSteps(settings), index: 0, from: Date.now(), ignited };
-        ignited = false;
+        ignited = arrived = false;
+        if (layer) {
+            dropDecor();
+            dropBoost();
+            stopSway();
+            stopShine();
+            shineDue = true;
+            arrive();
+        }
         const run = show;
         run.timer = setInterval(() => {
             if (run !== show) return;
@@ -144,6 +154,35 @@ function background(ctx) {
             run.from = Date.now();
             refresh();
         }, SHOW_STEP_MS);
+    }
+
+    function stopArrival() {
+        clearInterval(arrival);
+        arrival = null;
+    }
+
+    /** Clears the badge and builds it up; the light, the glow and the decor wait for it. False when nothing could be sent. */
+    function arrive() {
+        stopArrival();
+        if (arrived || settings.get('buildUp') === false) { arrived = true; return true; }
+        const { ref } = layer, { d } = overlay, next = buildUp(overlay, badge, (overlay.h - badge.h) / 2), from = process.hrtime();
+        if (!client.pixels(ref, null, Buffer.alloc(d.length))) return false;
+        let missed = false;
+        arrival = setInterval(() => {
+            if (!client || !layer || layer.ref !== ref) { stopArrival(); return; }
+            if (!client.ready) return;
+            // not the wall clock: the car may set that while the logo builds up
+            const passed = process.hrtime(from);
+            const { area, bytes, done } = next(passed[0] * 1000 + passed[1] / 1e6);
+            if (!client.pixels(ref, [area], bytes)) missed = true;
+            // a part that did not get through: the whole picture at the end
+            if (!done || missed && !client.pixels(ref, null, Buffer.from(d.buffer, d.byteOffset, d.byteLength))) return;
+            stopArrival();
+            arrived = true;
+            stripesAt = Date.now();
+            refresh();
+        }, BUILD_STEP_MS);
+        return true;
     }
 
     function dropDecor(keepLayer) {
@@ -196,6 +235,7 @@ function background(ctx) {
         clearInterval(quiet);
         quiet = null;
         stopShine();
+        stopArrival();
         shineDue = true;            // each time the badge appears
         if (client) client.close();
         client = layer = null;
@@ -231,6 +271,7 @@ function background(ctx) {
             if (shine) shineDue = true;
             stopShine();
             stopSway();
+            stopArrival();
             client.drop(layer.ref);
             layer = null;
         }
@@ -252,13 +293,14 @@ function background(ctx) {
                 sampling: 'bilinear', fps: 25, contend: 0, yield: 1,
             }, rect));
             if (!ref) return;
-            const { d } = overlay;
-            if (client.pixels(ref, null, Buffer.from(d.buffer, d.byteOffset, d.byteLength))) {
+            const { d } = overlay, building = !arrived && settings.get('buildUp') !== false;
+            if (building || client.pixels(ref, null, Buffer.from(d.buffer, d.byteOffset, d.byteLength))) {
                 layer = { ref, look, rect };
                 tail = wind = 0;
                 stripesAt = Date.now();
                 swayAt = nextSway();
                 if (!quiet) quiet = setInterval(once, QUIET_STEP_MS);
+                if (!arrive()) { client.drop(ref); layer = null; return; }
             } else {
                 client.drop(ref);
             }
@@ -266,6 +308,7 @@ function background(ctx) {
             client.set(layer.ref, rect);
             layer.rect = rect;
         }
+        if (arrival) return;                // the rest comes once the badge stands
         const previewing = !!demo.current();
         if (boost && !wasBoost || previewing && !wasDemo) { shineDue = true; streaksUntil = Date.now() + SHINE_AFTER_MS + RUN_MS; }
         wasBoost = boost; wasDemo = previewing;
@@ -371,7 +414,7 @@ function background(ctx) {
 
     /** What happens once in a while. The hat waits while the light runs. */
     function once() {
-        if (!client || !client.ready || !layer || shine) return;
+        if (!client || !client.ready || !layer || shine || arrival) return;
         const at = Date.now(), name = layer.look + '|' + badge.h;
         if (settings.get('shine') !== false && at - stripesAt >= STRIPES_EVERY_MS) {
             stripesAt = at;
@@ -468,7 +511,7 @@ function background(ctx) {
     function updateReady(value) {
         if (ready === value) return;
         ready = value;
-        ignited = false;
+        ignited = arrived = false;
         if (!ready) demo.stop();
         refresh();
     }
@@ -522,6 +565,7 @@ function start(ctx) {
         });
     }
     ui.onClick('CL_LIGHTS_COLOR', ({ row }) => { if (LIGHTS[row]) settings.set('lightsColor', LIGHTS[row]); });
+    ui.onClick('CL_BUILD', () => settings.set('buildUp', settings.get('buildUp') === false));
     ui.onClick('CL_SHINE', () => settings.set('shine', settings.get('shine') === false));
     ui.onClick('CL_GLOW', ({ row }) => {
         if (!GLOW_KEYS[row]) return;
@@ -572,6 +616,7 @@ function start(ctx) {
         write('CL_SNOW', settings.get('snow') === true, value => ui.checked('CL_SNOW', value));
         write('CL_LIGHTS', settings.get('lights') === true, value => ui.checked('CL_LIGHTS', value));
         write('CL_LIGHTS_COLOR', LIGHTS.indexOf(lightsOf(settings)), value => ui.selected('CL_LIGHTS_COLOR', value));
+        write('CL_BUILD', settings.get('buildUp') !== false, value => ui.checked('CL_BUILD', value));
         write('CL_SHINE', settings.get('shine') !== false, value => ui.checked('CL_SHINE', value));
         write('CL_GLOW', GLOW_KEYS.indexOf(glowOf(settings, 'boost')), value => ui.selected('CL_GLOW', value));
         for (const [id, key] of GLOW_ROWS) write(id, Math.max(0, GLOW_KEYS.indexOf(settings.get(key))), value => ui.selected(id, value));

@@ -190,6 +190,29 @@ assert.ok(cap.y < 0 && cap.image.w === capWidth);
 assert.ok(lying(0, capWidth, -9, 6) > 200 && lying(0, capWidth, 12, 50) > 40);
 assert.strictEqual(lying(place.left + 2, place.right - 2, -9, 6), 0);
 assert.strictEqual(lying(0, capWidth, 54, 56), 0, 'nothing hangs under the letters');
+// the badge builds itself up: what is sent adds up to its picture, the stripes come before the letters
+const { buildUp, BUILD_MS } = require(path.join(appDir, 'build-up'));
+for (const name of ['M40e', 'X3 M', 'Mișu', 'MHT Smecheroasa']) {
+    const made = badge.plan(name), wide = Math.round(made.width * 40 / made.height), letters = overlay.downsample(badge.draw(made, 'medium'), wide, 40);
+    const picture = overlay.drawOverlay(null, wide, 40, null, letters), next = buildUp(picture, letters, overlay.overlayPadding(40));
+    const mirror = Buffer.alloc(picture.d.length);
+    let bytesSent = 0, frames = 0, early = null;
+    for (let ms = 0; ; ms += 50) {
+        const { area, bytes, done } = next(ms);
+        assert.ok(area.x >= 0 && area.w > 0 && area.x + area.w <= picture.w && bytes.length === area.w * area.h * 4);
+        for (let y = 0; y < area.h; y++) bytes.copy(mirror, (y * picture.w + area.x) * 4, y * area.w * 4, (y + 1) * area.w * 4);
+        bytesSent += bytes.length; frames++;
+        if (ms === 400) early = Buffer.from(mirror);
+        if (done) { assert.ok(ms >= BUILD_MS); break; }
+    }
+    assert.ok(mirror.equals(Buffer.from(picture.d.buffer, picture.d.byteOffset, picture.d.byteLength)), name + ' ends as its own picture');
+    assert.ok(bytesSent < picture.d.length * frames * 0.7, name + ': only the columns that change');
+    if (name === 'M40e') {
+        let stripes = 0, rest = 0;
+        for (let x = 0; x < wide; x++) { const at = ((20 + overlay.overlayPadding(40)) * picture.w + overlay.overlayPadding(40) + x) * 4; if (early[at + 3] > 150) x < 80 ? stripes++ : rest++; }
+        assert.ok(stripes > 25 && rest === 0, [stripes, rest].join());
+    }
+}
 // the glow catches fire from the stripes to the right, and goes back from the right end to the left
 const { drawGlow, glowOnTheWay } = require(path.join(appDir, 'boost'));
 const lit = drawGlow(overlay.downsample(badge.draw(m40e, 'medium'), capWidth, 56), null);
@@ -336,6 +359,17 @@ async function main() {
     settings.set('enabled', true);
     const last = Renderer.clients[Renderer.clients.length - 1];
     assert.strictEqual(last.decor.length, 0);
+    // switched on for the first time in this drive: the badge builds itself up, everything else waits for it
+    actions.CL_SNOW();
+    const clock = Date.now;
+    Date.now = () => clock() - 3600000;         // the car sets its clock back meanwhile
+    await new Promise(resolve => setTimeout(resolve, 700));
+    assert.ok(last.decor.length === 0 && last.shine.length > 5, 'the snow waits');
+    await new Promise(resolve => setTimeout(resolve, 1100));
+    assert.strictEqual(last.decor.length, 1);
+    Date.now = clock;
+    actions.CL_SNOW();
+    last.decor.length = 0; last.decorDrops = 0;
     actions.CL_SNOW();
     actions.CL_LIGHTS();
     actions.CL_LIGHTS_COLOR({ row: 2 });
@@ -346,6 +380,7 @@ async function main() {
     assert.ok(last.snow > 10, 'it moves');
     assert.strictEqual(last.calls.filter(call => call[0] === 'image').length, imagesNow, 'the badge is not redrawn for it');
     // the band of light ran once and left the badge as it was
+    last.shine = last.shine.filter(([area]) => area.h < 100);        // without the building up
     assert.ok(last.shine.length > 10 && last.shine.length < 40, 'one sweep: ' + last.shine.length);
     const light = last.shine.map(([, bytes]) => bytes.reduce((sum, value) => sum + value, 0)), rest = light[light.length - 1];
     assert.ok(Math.max(...light) > rest && light.every(value => value >= rest));
@@ -459,7 +494,7 @@ async function main() {
     assert.strictEqual(service.demo.selected(), null, 'or as the car moves');
     Date.now = now;
     actions.CL_GLOW_ELECTRIC({ row: 0 });
-    await new Promise(resolve => setTimeout(resolve, 1200));
+    await new Promise(resolve => setTimeout(resolve, 2600));
     // once in a while the hat's tail swings and a light climbs the stripes; both leave the badge as it was
     const real = Date.now;
     let skew = 0;
