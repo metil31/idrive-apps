@@ -3,6 +3,7 @@
 // The dark label of BMW's iDrive 8 signs: square corners, a thin light line along the top and bottom that fades out at
 // the ends, white numbers and thin grey units.
 const FILL = [20, 22, 23, 236], EDGE = [112, 123, 128], WHITE = '#ffffff', UNIT = '#a3adb2';
+const AROUND = [[-1, -1], [0, -1.3], [1, -1], [-1.3, 0], [1.3, 0], [-1, 1], [0, 1.3], [1, 1]];
 const NUMBER = { font: 'bold', literal: true }, WORD = { font: 'light', literal: true };
 
 function labelCard(cv, x, y, w, h) {
@@ -26,11 +27,13 @@ function labelWidth(cv, text, size) {
     return runs(text).reduce((sum, { part, number }) => sum + cv.textWidth(part, size, number ? NUMBER : WORD), 0);
 }
 
-/** Centred on x; y is the baseline. shade (optional): a colour drawn just under the text. */
+/** Centred on x; y is the baseline. shade (optional): a colour drawn just under the text; halo
+ * (optional): a colour drawn thinly all round it, for text without a card. */
 function labelText(cv, text, x, y, size, options = {}) {
     let pen = x - labelWidth(cv, text, size) / 2;
     for (const { part, number } of runs(text)) {
         const style = number ? NUMBER : WORD;
+        if (options.halo) for (const [dx, dy] of AROUND) cv.text(part, pen + dx, y + dy, size, options.halo, style);
         if (options.shade) cv.text(part, pen, y + 0.7, size, options.shade, style);
         cv.text(part, pen, y, size, number ? options.number || WHITE : options.unit || UNIT, style);
         pen += cv.textWidth(part, size, style);

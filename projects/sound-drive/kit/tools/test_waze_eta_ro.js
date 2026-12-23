@@ -413,6 +413,10 @@ async function testHud() {
     assert.deepStrictEqual(targets.map(x => x.target), ['hud', 'panel', 'panel'], 'cluster cards do not need map events');
     assert.deepStrictEqual([targets[1].x, targets[1].y], [825, 521], 'saved map-relative position is translated to the panel');
     assert.deepStrictEqual(draws, ['09:48  ·  27 min  ·  25 km', '09:48  ·  27 min  ·  25 km', '70 m']);
+    const bare = frames.get(1), hud = targets[0];
+    let covered = 0;
+    for (let at = 3; at < bare.length; at += 4) if (bare[at] > 0) covered++;
+    assert.ok(covered > 500 && covered < hud.iw * hud.ih * 0.35 && bare[(2 * hud.iw + hud.iw / 2) * 4 + 3] === 0, 'no card behind the arrival on the HUD: ' + covered);
     const etaCenterRow = targets[1].ih / 2, turnCenterRow = targets[2].ih / 2;
     const etaEdges = edges(2, etaCenterRow), turnEdges = edges(3, turnCenterRow);
     assert.strictEqual(targets[1].iw, targets[1].w * 4);

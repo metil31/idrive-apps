@@ -160,6 +160,10 @@ function drawLanes(cv, lanes, cx, y, width) {
     });
 }
 
+// the arrival on the HUD stands on the windshield without a card: black shows as nothing there, so the thin halo only
+// keeps the lines of a HUD map off the numbers
+const BARE = { halo: [0, 0, 0, 150], unit: [206, 215, 221, 255] };
+
 function drawOverlay(part, value) {
     const { w, h } = part;
     const cv = new ScaledCanvas(w, h, TEXTURE_SCALE);
@@ -179,7 +183,7 @@ function drawOverlay(part, value) {
     const iconCenter = left + padding + iconWidth / 2;
     const textCenter = left + padding + leading + bodyWidth / 2;
     if (cluster) drawClusterCard(cv, left, cardWidth, h, TURN_CARD);
-    else labelCard(cv, left, 1, cardWidth, h - 2);
+    else if (part.turn) labelCard(cv, left, 1, cardWidth, h - 2);
     if (part.turn && value.kind.startsWith('fork-')) {
         drawFork(cv, iconCenter, y, value.kind === 'fork-left');
     } else if (part.turn && value.kind === 'roundabout') {
@@ -197,7 +201,7 @@ function drawOverlay(part, value) {
         cv.polyline([point(0, 24), point(0, 15), point(3, 9), point(9, 5), point(23, 5)], 4, '#ffffff');
         cv.polyline([point(17, 0), point(23, 5), point(17, 10)], 4, '#ffffff');
     }
-    labelText(cv, text, textCenter, lanes ? y - 2 : y + size * 0.34, size);
+    labelText(cv, text, textCenter, lanes ? y - 2 : y + size * 0.34, size, cluster || part.turn ? {} : BARE);
     if (lanes) drawLanes(cv, lanes, textCenter, y + 6, bodyWidth);
     const pixels = cv.canvas.d;
     return Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength);
@@ -221,7 +225,7 @@ function drawBendCard(value, bend, distance) {
 
 function drawFlagCard(part, flag, ms) {
     const cv = new ScaledCanvas(part.w, part.h, ARRIVAL.scale).clear();
-    drawArrival(cv, flag.metres, flag.arrived, ms, part.w, part.h);
+    drawArrival(cv, flag.metres, flag.arrived, ms, part.w, part.h, part.target !== 'hud');
     const pixels = cv.canvas.d;
     return Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength);
 }

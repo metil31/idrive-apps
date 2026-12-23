@@ -15,7 +15,7 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 | App | Current version | Function |
 | --- | --- | --- |
 | **Metil's HUD Apps** | 0.5.1 | Turn signals, native CarPlay ETA, now-playing information, and the NAV and MAP keys opening CarPlay |
-| **Waze ETA iOS** | 0.5.0 | Waze ETA, turns with an arrow that bends as you get closer, roundabout exit number, lane guidance and forks |
+| **Waze ETA iOS** | 0.5.1 | Waze ETA, turns with an arrow that bends as you get closer, roundabout exit number, lane guidance and forks |
 | **Speed Limit Romania** | 1.7.0 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
 | **Cluster Logo** | 0.8.0 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, a light sweep, a glow and streaks in XtraBoost, and optional Christmas hat, snow and lights |
 | **Drive Temps** | 0.2.0 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
@@ -43,7 +43,7 @@ On the HUD, left and right turns and forks are an arrow lying on the road: strai
 
 Within the last 500 m a waving chequered flag with the distance takes the arrival's place, on the HUD and the cluster, and shows Arrived when the route ends there.
 
-Cluster ETA and maneuver cards use the dark, square label of the other apps with a soft drop shadow. Their backgrounds fit the guidance and let a little of the map colour show through. ETA renders to a 1080 × 192 texture at 4× scale and sends only the changed region when the label updates. The HUD and maneuver overlays use 3× textures. The reader schedules one capture at a time, only while an app requests data and the CarPlay capture gate permits it. Capture failures back off from 8 to 24 seconds. ETA-only mode skips maneuver OCR.
+On the HUD the arrival and the flag have no background, only a thin dark edge round the letters that keeps the lines of a HUD map off them. Cluster ETA and maneuver cards use the dark, square label of the other apps with a soft drop shadow. Their backgrounds fit the guidance and let a little of the map colour show through. ETA renders to a 1080 × 192 texture at 4× scale and sends only the changed region when the label updates. The HUD and maneuver overlays use 3× textures. The reader schedules one capture at a time, only while an app requests data and the CarPlay capture gate permits it. Capture failures back off from 8 to 24 seconds. ETA-only mode skips maneuver OCR.
 
 - For a fork, the recommended branch is white and the other branch is muted. A roundabout shows the exit number inside a small circle next to the distance.
 - Experimental lane recognition looks for the lane row inside the full-screen Waze maneuver card. It can distinguish a recommended turn within a lane that also allows going straight. Unrecognized rows and rows without a distinguishable recommendation are omitted.

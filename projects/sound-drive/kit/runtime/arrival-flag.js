@@ -31,7 +31,7 @@ function drawArrival(cv, metres, arrived, ms, w, h, card = true) {
     const left = (w - width) / 2, middle = h / 2;
     if (card) labelCard(cv, left, middle - height / 2, width, height);
     drawFlag(cv, left + 12, middle - 12, ms);
-    labelText(cv, text, left + 12 + flag + gap + labelWidth(cv, text, size) / 2, middle + size * 0.36, size, { unit: arrived ? '#ffffff' : undefined });
+    labelText(cv, text, left + 12 + flag + gap + labelWidth(cv, text, size) / 2, middle + size * 0.36, size, { unit: arrived ? '#ffffff' : card ? undefined : [206, 215, 221, 255], halo: card ? undefined : [0, 0, 0, 150] });
 }
 
 module.exports = { drawArrival, roundMetres, NEAR, FRAME_MS };
