@@ -21,6 +21,8 @@ const PROFILE = {
     keys: ['indicators', 'indicatorX', 'indicatorY', 'indicatorGap', 'eta', 'position', 'mediaEnabled', 'mediaShow', 'mediaAlbumArt',
         'mediaPositionX', 'mediaPositionY', 'mediaHudSize', 'mediaClusterX', 'mediaClusterY', 'mediaClusterSize'],
     enables: ['indicators', 'eta', 'mediaEnabled'],
+    cluster: ['mediaClusterX', 'mediaClusterY', 'mediaClusterSize'],
+    output: { show: 'mediaShow', enabled: 'mediaEnabled' },
 };
 
 const FadingRender = withFade(ClusterRender);

@@ -14,21 +14,22 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 
 | App | Current version | Function |
 | --- | --- | --- |
-| **Metil's HUD Apps** | 0.5.1 | Turn signals, native CarPlay ETA, now-playing information, and the NAV and MAP keys opening CarPlay |
-| **Waze ETA iOS** | 0.5.1 | Waze ETA, turns with an arrow that bends as you get closer, roundabout exit number, lane guidance and forks |
-| **Speed Limit Romania** | 1.7.0 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
-| **Cluster Logo** | 0.8.0 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, a light sweep, a glow and streaks in XtraBoost, and optional Christmas hat, snow and lights |
-| **Drive Temps** | 0.2.0 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
+| **Metil's HUD Apps** | 0.5.2 | Turn signals, native CarPlay ETA, now-playing information, and the NAV and MAP keys opening CarPlay |
+| **Waze ETA iOS** | 0.5.2 | Waze ETA, turns with an arrow that bends as you get closer, roundabout exit number, lane guidance and forks |
+| **Speed Limit Romania** | 1.7.1 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
+| **Cluster Logo** | 0.8.1 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, a light sweep, a glow and streaks in XtraBoost, and optional Christmas hat, snow and lights |
+| **Drive Temps** | 0.2.1 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
 | **Nav Data Test** | 0.2.0 | Temporary: shows whether the phone's navigation app sends turns to the car. Reads only |
 | **Waze CarPlay Reader** | 0.3.4 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
 
 ## Driving modes
 
-Cluster Logo, Drive Temps, Metil's HUD Apps, Speed Limit Romania and Waze ETA iOS keep two layouts: **XtraBoost**, and **Comfort** for every other mode (Sport, Sport+, Comfort, Eco Pro, Adaptive, Hybrid and Electric). Each app's first page has three rows:
+Cluster Logo, Drive Temps, Metil's HUD Apps, Speed Limit Romania and Waze ETA iOS keep two layouts: **XtraBoost**, and **Comfort** for every other mode (Sport, Sport+, Comfort, Eco Pro, Adaptive, Hybrid and Electric). Each app's first page has these rows:
 
 - **Settings for** chooses the layout the menu edits. While the menu is open, the HUD and cluster show that layout, so you can place items for Comfort while XtraBoost is on.
 - **In Comfort** is **Same as XtraBoost**, **Own layout** or **Hidden**. Moving or resizing anything while Comfort is selected gives Comfort its own layout, starting from XtraBoost's.
+- **After a change of mode, the cluster waits** 0 to 3 seconds (1 to start with) before its items move to the other layout, so BMW's own display can finish its change first. **Until then** they stay in place or disappear. Items on the HUD move at once.
 - **Driving mode** shows the layout in use and the value the car reports for the mode.
 
 Settings saved before driving-mode layouts existed became the XtraBoost layout, and Comfort starts as Same as XtraBoost.

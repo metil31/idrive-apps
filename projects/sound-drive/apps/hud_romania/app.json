@@ -2,7 +2,7 @@
   "id": "hud_romania",
   "title": "Metil's HUD Apps",
   "description": "Turn signals and CarPlay arrival on HUD, media on HUD and the instrument cluster, and the NAV and MAP keys opening CarPlay.",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -49,6 +49,8 @@
         ["dropdown", "APP_LANGUAGE", "Language", ["English", "Romana"]],
         ["dropdown","DM_EDIT","Settings for",["XtraBoost","Comfort / other modes"]],
         ["dropdown","DM_COMFORT","In Comfort",["Same as XtraBoost","Own layout","Hidden"]],
+        ["dropdown","DM_DELAY","After a change of mode, the cluster waits",["Not at all","0.5 s","1 s","1.5 s","2 s","3 s"]],
+        ["dropdown","DM_UNTIL","Until then",["Stay in place","Disappear"]],
         ["text","DM_STATUS","Driving mode"],
         ["dropdown", "HR_BRIGHTNESS", "Brightness", ["Dim", "Normal"]],
         ["text", "HR_RENDERER", "Connecting to HUD"]
@@ -205,12 +207,16 @@
     {"key": "keySecond", "label": "Pressed in CarPlay, open the BMW map", "type": "bool", "default": false, "hidden": true},
     {"key": "mediaColor", "label": "Cover colour", "type": "bool", "default": true, "hidden": true},
     {"key": "turnStreaks", "label": "Streaks in Sport and XtraBoost", "type": "bool", "default": true, "hidden": true},
+    {"key":"switchDelay","label":"switchDelay","type":"int","default":1000,"hidden":true},
+    {"key":"switchHide","label":"switchHide","type":"bool","default":false,"hidden":true},
     {"key":"driveProfileEdit","label":"driveProfileEdit","type":"string","default":"","hidden":true}
   ],
   "config": {
     "menuRomanian": {
       "DM_EDIT": ["Setari pentru",["XtraBoost","Comfort / restul modurilor"]],
       "DM_COMFORT": ["In Comfort",["Ca in XtraBoost","Aranjare proprie","Ascuns"]],
+      "DM_DELAY": ["La schimbarea modului, bordul asteapta",["Deloc","0,5 s","1 s","1,5 s","2 s","3 s"]],
+      "DM_UNTIL": ["Pana atunci",["Raman pe loc","Dispar"]],
       "DM_STATUS": ["Mod de condus"],
       "HR_OPEN_MEDIA": ["Media"],
       "HR_OPEN_IND": ["Semnalizari"],

@@ -36,7 +36,7 @@ const PREVIEW_PACE = 0.6;       // the streaks' in the preview and until the spe
 const SIGNAL_MS = 8000;
 const LIGHT = 'de.bmw.body.Light', SPEED = 'de.bmw.infotainment.vehicle.Vehicle2', KMH = 0.015625;
 // what each driving mode keeps of its own: Sport's values are the settings themselves, Comfort's are its own
-const PROFILE = { keys: ['enabled', 'logo', 'x', 'y', 'size'], enables: ['enabled'], groups: true };
+const PROFILE = { keys: ['enabled', 'logo', 'x', 'y', 'size'], enables: ['enabled'], cluster: 'all', groups: true };
 // how strong the effects are: the glow, the streaks, the number of flakes
 const STRENGTHS = { low: { glow: 0.55, streaks: 0.5, flakes: 18 }, normal: { glow: 1, streaks: 1, flakes: 32 }, high: { glow: 1.5, streaks: 1.4, flakes: 46 } };
 const STRENGTH_KEYS = Object.keys(STRENGTHS), GLOW_KEYS = ['off'].concat(GLOWS);

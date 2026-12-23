@@ -50,7 +50,7 @@ const JUNCTION_DEMO_MS = 90000;
 const PASS_DEMO_MS = 10000, PASS_DEMO_END_MS = 5500;
 // what each driving mode keeps of its own (Sport: the settings themselves; Comfort: its own copy)
 const PROFILE = { keys: ['show', 'hudSize', 'hudX', 'hudY', 'clusterSize', 'clusterX', 'clusterY', 'junctionHud', 'junctionCluster'],
-    enables: ['show'], off: { show: 'off' } };
+    enables: ['show'], off: { show: 'off' }, cluster: ['clusterSize', 'clusterX', 'clusterY', 'junctionCluster'], output: { show: 'show' } };
 const ACTIVE = { 7: true, 8: true, 10: true, 12: true };
 const DRIVE_LOG_PER_MIN = 40;   // the drive log's most lines a minute (a road that flips back and forth)
 

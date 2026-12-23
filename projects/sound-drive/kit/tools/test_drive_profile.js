@@ -116,6 +116,53 @@ async function main() {
     // keys outside the profile are shared
     p.menu.set('menuLanguage', 'ro');
     assert.strictEqual(base.get('menuLanguage'), 'ro');
+    // after a change of mode the cluster waits, the HUD does not
+    const own = { hudX: 1, clusterX: 1, hud: true, cluster: true, show: 'both', on: true, comfortMode: 'own', driveProfileEdit: '',
+        comfortSetup: JSON.stringify({ hudX: 2, clusterX: 2, hud: true, cluster: true, show: 'hud', on: true }), switchDelay: 500, switchHide: false };
+    const start = (more, options) => {
+        const store = settingsOf(Object.assign({}, own, more)), heard = {};
+        const made = driveProfiles({ settings: store, signals: { watch: async (i, n, fields) => { Object.assign(heard, fields); return { shutdown() {} }; } } }, Object.assign({
+            keys: ['hudX', 'clusterX', 'hud', 'cluster', 'show', 'on'], enables: ['hud', 'cluster', 'on'], cluster: ['clusterX', 'cluster'], output: { show: 'show', enabled: 'on' } }, options));
+        made.events = 0;
+        made.live.onChange(() => made.events++);
+        return { made, store, go: mode => made.receive(mode), all: () => ['hudX', 'clusterX', 'cluster', 'show', 'on'].map(key => made.live.get(key)) };
+    };
+    let car = start();
+    car.go(4);
+    assert.deepStrictEqual(car.all(), [2, 2, true, 'hud', true], 'the first mode the car says is not a change');
+    car.go(28);
+    assert.deepStrictEqual(car.all(), [1, 2, true, 'hud', true], 'the HUD is there, the cluster keeps its layout');
+    assert.strictEqual(car.made.live.boost(), true);
+    assert.strictEqual(car.made.menu.get('clusterX'), 1);
+    await wait(560);
+    assert.deepStrictEqual([car.all(), car.made.events], [[1, 1, true, 'both', true], 3], 'and then it follows');
+    car.go(4);
+    assert.deepStrictEqual(car.all(), [2, 1, true, 'both', true]);
+    car.go(28);
+    assert.deepStrictEqual(car.all(), [1, 1, true, 'both', true], 'back again meanwhile: nothing left to wait for');
+    // nothing shown on the cluster until then
+    car = start({ switchHide: true });
+    car.go(28); car.go(4);
+    assert.deepStrictEqual(car.all(), [2, 1, false, 'hud', true]);
+    car.go(28);
+    assert.deepStrictEqual(car.all(), [1, 2, false, 'hud', true].map((v, i) => i === 1 ? car.made.live.get('clusterX') : v));
+    await wait(560);
+    assert.deepStrictEqual(car.all(), [1, 1, true, 'both', true]);
+    car = start({ show: 'cluster', switchHide: true, comfortSetup: JSON.stringify({ show: 'cluster', clusterX: 5 }) });
+    car.go(28); car.go(4);
+    assert.deepStrictEqual([car.made.live.get('show'), car.made.live.get('on')], ['none', false], 'on neither display');
+    // an app that draws only on the cluster: its look of XtraBoost waits too
+    car = start({}, { cluster: 'all', output: null, groups: true });
+    car.go('PHEV_ELECTRIC_STANDARD'); car.go(28);
+    assert.deepStrictEqual([car.made.live.boost(), car.made.live.group(), car.made.live.get('hudX')], [false, 'electric', 2]);
+    await wait(560);
+    assert.deepStrictEqual([car.made.live.boost(), car.made.live.group(), car.made.live.get('hudX')], [true, 'boost', 1]);
+    // no wait chosen, or one layout for all modes
+    for (const more of [{ switchDelay: 0 }, { comfortMode: 'same' }]) {
+        car = start(more, { cluster: 'all', output: null });
+        car.go(4); car.go(28);
+        assert.deepStrictEqual([car.made.live.boost(), car.made.live.get('clusterX')], [true, 1]);
+    }
     app.emit('shutdown');
     console.log('Drive profiles: modes, Sport / Comfort layouts, hiding and menu editing pass');
 }

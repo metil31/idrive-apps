@@ -248,6 +248,7 @@ assert.strictEqual(amber(new Decor(200, 40, { snow: false, lights: 'mixed', hat:
 async function main() {
     const app = new EventEmitter();
     const values = new Map(spec.settings.map(entry => [entry.key, entry.default]));
+    values.set('switchDelay', 0);         // the wait after a change of mode has its own test
     const listeners = [];
     const settings = {
         get: key => values.get(key),

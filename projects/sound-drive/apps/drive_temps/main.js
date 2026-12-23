@@ -8,7 +8,8 @@ const { menuLanguage } = require('./kit/menu-language');
 const { driveProfiles } = require('./kit/drive-profile');
 // what each driving mode keeps of its own (Sport: the settings themselves; Comfort: its own copy)
 const PROFILE = { keys: ['hudMode', 'clusterMode', 'hud', 'hudLayout', 'hudX', 'hudY', 'hudSize', 'cluster', 'clusterLayout', 'clusterX', 'clusterY',
-    'clusterSize', 'cold', 'coldSize', 'coldX', 'coldY'], enables: ['hud', 'cluster', 'cold'] };
+    'clusterSize', 'cold', 'coldSize', 'coldX', 'coldY'], enables: ['hud', 'cluster', 'cold'],
+    cluster: ['clusterMode', 'cluster', 'clusterLayout', 'clusterX', 'clusterY', 'clusterSize', 'cold', 'coldSize', 'coldX', 'coldY'] };
 const { ReadOnlyDiag } = require('./kit/readonly-diag');
 const { watchRetry } = require('./kit/watch-retry');
 const { withFade } = require('./kit/fade-render');

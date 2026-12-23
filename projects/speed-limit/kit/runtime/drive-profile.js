@@ -10,9 +10,14 @@
  * options.groups: listeners also hear of a change within Comfort's modes, for live.group().
  * options.off gives a switch's value while hidden where false isn't it, e.g. { show: 'off' }.
  *
+ * options.cluster: the keys of what the instrument cluster shows ('all' for an app that draws only there). After a change
+ * of mode the cluster may wait (switchDelay, ms) while BMW's own display settles: until then these keys keep the layout
+ * before it, or read as off (switchHide). The HUD's keys follow at once.
+ * options.output: { show, enabled } for one choice of 'hud', 'cluster' or 'both' that covers the two.
+ *
  *   profiles.live   settings for what is drawn: the mode being driven, or the one being edited while the menu is open
  *   profiles.menu   settings for the menu: the layout chosen with "Settings for"
- *   profiles.wire(ctx, screens)   the menu rows DM_EDIT, DM_COMFORT and DM_STATUS on those screens
+ *   profiles.wire(ctx, screens)   the menu rows DM_EDIT, DM_COMFORT, DM_DELAY, DM_UNTIL and DM_STATUS on those screens
  *
  * Both views keep get / set / item / onChange, so code written for ctx.settings takes them unchanged. A change of
  * driving mode, or of the layout being edited, reaches onChange listeners as the key "_profile".
@@ -21,7 +26,7 @@
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const FIELD = 'statusFESVehicleDynamicSwitchHMI';
 const MODES = ['same', 'own', 'hide'];
-const CLOSE_MS = 1500;
+const CLOSE_MS = 1500, DELAYS = [0, 500, 1000, 1500, 2000, 3000];
 const instances = new WeakMap();
 
 /** 'sport' (the XtraBoost layout), 'comfort' or null (not a driving mode). Wire numbers as Redline reads them:
@@ -55,9 +60,11 @@ function driveProfiles(ctx, options) {
     if (instances.has(base)) return instances.get(base);
     const keys = new Set(options.keys || []);
     const enables = new Set(options.enables || []);
+    const clusterAll = options.cluster === 'all', cluster = new Set(clusterAll ? keys : options.cluster || []), output = options.output;
     const off = options.off || {};      // what a switch reads while Comfort is hidden, when not false (e.g. { show: 'off' })
     const listeners = [];
     let drive = null, driven = null, raw = null, editing = null, menuOpen = false, sub = null, retry = null, stopped = false;
+    let lag = null;             // the cluster still waits: { from, group, hide, timer }, the layout it had
 
     const comfortMode = () => MODES.includes(base.get('comfortMode')) ? base.get('comfortMode') : 'same';
     function store() {
@@ -77,16 +84,56 @@ function driveProfiles(ctx, options) {
     const edited = () => editing || base.get('driveProfileEdit') || activeDrive();
     const liveProfile = () => menuOpen ? edited() : activeDrive();
 
+    /** A setting in the layout of 'sport' or 'comfort'. */
+    function read(key, profile, forMenu) {
+        if (!keys.has(key) || profile !== 'comfort') return base.get(key);
+        const mode = comfortMode();
+        if (mode === 'hide' && !forMenu && enables.has(key)) return offOf(key);
+        if (mode === 'same') return base.get(key);
+        const s = store();
+        return Object.prototype.hasOwnProperty.call(s, key) ? s[key] : base.get(key);
+    }
+    const offOf = key => Object.prototype.hasOwnProperty.call(off, key) ? off[key] : false;
+
+    /** Which displays a layout uses, where one setting chooses both. */
+    function outputsOf(profile) {
+        const on = !output.enabled || read(output.enabled, profile) === true, show = read(output.show, profile);
+        return { hud: on && (show === 'hud' || show === 'both'), cluster: on && (show === 'cluster' || show === 'both') };
+    }
+
+    /** A setting while the cluster waits. */
+    function waiting(key) {
+        if (output && (key === output.show || key === output.enabled)) {
+            const { hud } = outputsOf(activeDrive()), panel = !lag.hide && outputsOf(lag.from).cluster;
+            if (key === output.enabled) return hud || panel;
+            return hud && panel ? 'both' : hud ? 'hud' : panel ? 'cluster' : 'none';
+        }
+        if (!cluster.has(key)) return read(key, activeDrive());
+        return lag.hide && enables.has(key) ? offOf(key) : read(key, lag.from);
+    }
+
+    function endWait() {
+        if (lag) clearTimeout(lag.timer);
+        lag = null;
+    }
+
+    /** The mode changed: the cluster keeps what it had, or shows nothing, until BMW's own display has settled. */
+    function wait(from, group) {
+        const ms = base.get('switchDelay'), hide = base.get('switchHide') === true;
+        const before = lag ? lag.from : from, was = lag ? lag.group : group;
+        endWait();
+        if (stopped || !from || !cluster.size && !output || !(ms > 0) || comfortMode() === 'same' || before === drive && !hide) return;
+        lag = { from: before, group: was, hide, timer: setTimeout(() => { lag = null; changed(); }, ms) };
+        if (lag.timer.unref) lag.timer.unref();
+    }
+
     function view(profileOf, forMenu) {
         const comfort = () => profileOf() === 'comfort';
+        const waits = () => !forMenu && !menuOpen && !!lag;
+        const shown = () => waits() && clusterAll ? lag.from : profileOf();
         return {
             get(key) {
-                if (!keys.has(key) || !comfort()) return base.get(key);
-                const mode = comfortMode();
-                if (mode === 'hide' && !forMenu && enables.has(key)) return Object.prototype.hasOwnProperty.call(off, key) ? off[key] : false;
-                if (mode === 'same') return base.get(key);
-                const s = store();
-                return Object.prototype.hasOwnProperty.call(s, key) ? s[key] : base.get(key);
+                return waits() && keys.has(key) ? waiting(key) : read(key, profileOf(), forMenu);
             },
             set(key, value) {
                 if (!keys.has(key) || !comfort()) return base.set(key, value);
@@ -102,9 +149,9 @@ function driveProfiles(ctx, options) {
             item: key => base.item ? base.item(key) : undefined,
             onChange: fn => { listeners.push(fn); },
             profile: profileOf,
-            boost: () => drive !== null && profileOf() === 'sport',         // not before the car has said it
+            boost: () => drive !== null && shown() === 'sport',         // not before the car has said it
             // the kind of mode shown: while the menu edits a layout, that layout's
-            group: () => drive === null ? null : profileOf() === 'sport' ? 'boost' : driven && driven !== 'boost' ? driven : 'comfort',
+            group: () => drive === null ? null : waits() && clusterAll ? lag.group : profileOf() === 'sport' ? 'boost' : driven && driven !== 'boost' ? driven : 'comfort',
             hidden: () => comfort() && comfortMode() === 'hide',
         };
     }
@@ -118,8 +165,10 @@ function driveProfiles(ctx, options) {
         // a value that isn't a mode (as the car switches off) keeps the last one
         if (!m) return;
         const group = driveGroupOf(value), fresh = m !== drive || options.groups && group !== driven;
+        const from = drive, was = driven;
         drive = m;
         driven = group;
+        if (from !== m) wait(from, was);
         if (fresh) changed();
     }
     async function attach() {
@@ -140,6 +189,7 @@ function driveProfiles(ctx, options) {
     if (options.watch !== false) attach();
     if (ctx.app && ctx.app.on) ctx.app.on('shutdown', () => {
         stopped = true;
+        endWait();
         clearTimeout(retry);
         if (sub && sub.shutdown) Promise.resolve(sub.shutdown()).catch(() => {});
     });
@@ -163,6 +213,8 @@ function driveProfiles(ctx, options) {
                 base.set('comfortMode', MODES[row]);
             }
         });
+        ui.onClick('DM_DELAY', ({ row }) => { if (DELAYS[row] !== undefined) base.set('switchDelay', DELAYS[row]); });
+        ui.onClick('DM_UNTIL', ({ row }) => { if (row === 0 || row === 1) base.set('switchHide', row === 1); });
         // moving between the app's pages closes one and opens the next: the menu counts as closed only after a moment,
         // so the layout being edited (and the display showing it) stays through the change of page
         let closing = null;
@@ -190,6 +242,8 @@ function driveProfiles(ctx, options) {
             const e = edited() === 'comfort' ? 1 : 0;
             write('DM_EDIT', e, v => ui.selected('DM_EDIT', v));
             write('DM_COMFORT', MODES.indexOf(comfortMode()), v => ui.selected('DM_COMFORT', v));
+            write('DM_DELAY', Math.max(0, DELAYS.indexOf(base.get('switchDelay'))), v => ui.selected('DM_DELAY', v));
+            write('DM_UNTIL', base.get('switchHide') === true ? 1 : 0, v => ui.selected('DM_UNTIL', v));
             const name = drive === 'comfort' ? t('Comfort', 'Comfort') : drive === 'sport' ? 'XtraBoost' : t('not read yet (XtraBoost)', 'necitit inca (XtraBoost)');
             // the car's own value next to it, so a mode read as the wrong layout can be seen and mapped
             let status = t('Driving mode: ', 'Mod de condus: ') + name + (raw !== null && raw !== undefined && drive ? ' (' + raw + ')' : '');
