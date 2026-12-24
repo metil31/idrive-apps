@@ -7,7 +7,7 @@ const { displayPreview } = require('./kit/display-preview');
 const { menuLanguage } = require('./kit/menu-language');
 const { driveProfiles } = require('./kit/drive-profile');
 // what each driving mode keeps of its own (Sport: the settings themselves; Comfort: its own copy)
-const PROFILE = { keys: ['hudMode', 'clusterMode', 'hud', 'hudLayout', 'hudX', 'hudY', 'hudSize', 'cluster', 'clusterLayout', 'clusterX', 'clusterY',
+const PROFILE = { veil: true, keys: ['hudMode', 'clusterMode', 'hud', 'hudLayout', 'hudX', 'hudY', 'hudSize', 'cluster', 'clusterLayout', 'clusterX', 'clusterY',
     'clusterSize', 'cold', 'coldSize', 'coldX', 'coldY'], enables: ['hud', 'cluster', 'cold'],
     cluster: ['clusterMode', 'cluster', 'clusterLayout', 'clusterX', 'clusterY', 'clusterSize', 'cold', 'coldSize', 'coldX', 'coldY'] };
 const { ReadOnlyDiag } = require('./kit/readonly-diag');
@@ -141,6 +141,7 @@ function background(ctx) {
             current.connect();
         }
         if (!connected) return;
+        if (client.veil) client.veil(!sample && settings.veiled());
         const romanian = settings.get('menuLanguage') === 'ro';
         const look = settings.get('look') === 'numbers' ? 'numbers' : 'arc';
         const textures = new Map();

@@ -18,6 +18,7 @@ const { watchRetry } = require('./kit/watch-retry');
 // what each driving mode keeps of its own (Sport: the settings themselves; Comfort: its own copy)
 const PROFILE = {
     groups: true,
+    veil: true,
     keys: ['indicators', 'indicatorX', 'indicatorY', 'indicatorGap', 'eta', 'position', 'mediaEnabled', 'mediaShow', 'mediaAlbumArt',
         'mediaPositionX', 'mediaPositionY', 'mediaHudSize', 'mediaClusterX', 'mediaClusterY', 'mediaClusterSize'],
     enables: ['indicators', 'eta', 'mediaEnabled'],
@@ -35,6 +36,7 @@ function mediaSettings(settings) {
         item: key => settings.item(keyOf(key)),
         onChange: callback => settings.onChange(callback),
         boost: () => !!settings.boost && settings.boost(),
+        veiled: () => !!settings.veiled && settings.veiled(),
     };
 }
 

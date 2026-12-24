@@ -27,8 +27,12 @@ const FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const FIELD = 'statusFESVehicleDynamicSwitchHMI';
 const MODES = ['same', 'own', 'hide'];
 const CLOSE_MS = 1500, AUTO = -1, DELAYS = [AUTO, 0, 500, 1000, 1500, 2000, 3000];
-// how long BMW's cluster takes to change its layout after the mode (an X3 30e, filmed 2026-12-23)
-const INTO_BOOST_MS = 600, OUT_OF_BOOST_MS = 1100;
+// When BMW's cluster has its new layout after the mode, filmed in an X3 30e on 2026-12-23 and 24: 0.7 to 0.95 s into
+// XtraBoost, 0.8 to 1.2 s out of it, another time at each press. No fixed wait meets that, so to start with the items
+// are away from before the earliest change until after the latest one ('fade'); the others use the middle.
+const INTO_BOOST_MS = 800, OUT_OF_BOOST_MS = 950;
+const { HIDE_AT_MS, SHOW_AT_MS } = require('./veil');
+const UNTIL = ['fade', 'stay', 'hide'];
 const instances = new WeakMap();
 
 /** 'sport' (the XtraBoost layout), 'comfort' or null (not a driving mode). Wire numbers as Redline reads them:
@@ -115,18 +119,29 @@ function driveProfiles(ctx, options) {
     }
 
     function endWait() {
-        if (lag) clearTimeout(lag.timer);
+        if (lag) { clearTimeout(lag.timer); clearTimeout(lag.fading); }
         lag = null;
+    }
+
+    /** Is anything on the cluster elsewhere, or other, in the second layout? */
+    function moves(from, to) {
+        return [...cluster].some(key => read(key, from) !== read(key, to)) || !!output && outputsOf(from).cluster !== outputsOf(to).cluster;
     }
 
     /** The mode changed: the cluster keeps what it had, or shows nothing, until BMW's own display has settled. */
     function wait(from, group) {
-        const chosen = base.get('switchDelay'), ms = chosen === AUTO ? drive === 'sport' ? INTO_BOOST_MS : OUT_OF_BOOST_MS : chosen, hide = base.get('switchHide') === true;
         const before = lag ? lag.from : from, was = lag ? lag.group : group;
+        const until = options.veil ? base.get('switchUntil') : base.get('switchHide') === true ? 'hide' : 'stay', hide = until === 'hide';
+        const fade = until === 'fade' && moves(before, drive), chosen = base.get('switchDelay');
+        const ms = chosen !== AUTO ? chosen : fade ? SHOW_AT_MS : drive === 'sport' ? INTO_BOOST_MS : OUT_OF_BOOST_MS;
         endWait();
         if (stopped || !from || !cluster.size && !output || !(ms > 0) || comfortMode() === 'same' || before === drive && !hide) return;
         lag = { from: before, group: was, hide, timer: setTimeout(() => { lag = null; changed(); }, ms) };
         if (lag.timer.unref) lag.timer.unref();
+        if (!fade) return;
+        const own = lag;
+        own.fading = setTimeout(() => { own.veil = true; changed(); }, Math.min(HIDE_AT_MS, ms / 3));
+        if (own.fading.unref) own.fading.unref();
     }
 
     function view(profileOf, forMenu) {
@@ -154,6 +169,8 @@ function driveProfiles(ctx, options) {
             boost: () => drive !== null && shown() === 'sport',         // not before the car has said it
             // the kind of mode shown: while the menu edits a layout, that layout's
             group: () => drive === null ? null : waits() && clusterAll ? lag.group : profileOf() === 'sport' ? 'boost' : driven && driven !== 'boost' ? driven : 'comfort',
+            // the cluster's items are to be out for a moment (veil.js)
+            veiled: () => waits() && lag.veil === true,
             hidden: () => comfort() && comfortMode() === 'hide',
         };
     }
@@ -216,7 +233,9 @@ function driveProfiles(ctx, options) {
             }
         });
         ui.onClick('DM_DELAY', ({ row }) => { if (DELAYS[row] !== undefined) base.set('switchDelay', DELAYS[row]); });
-        ui.onClick('DM_UNTIL', ({ row }) => { if (row === 0 || row === 1) base.set('switchHide', row === 1); });
+        ui.onClick('DM_UNTIL', ({ row }) => {
+            if (options.veil) { if (UNTIL[row]) base.set('switchUntil', UNTIL[row]); } else if (row === 0 || row === 1) base.set('switchHide', row === 1);
+        });
         // moving between the app's pages closes one and opens the next: the menu counts as closed only after a moment,
         // so the layout being edited (and the display showing it) stays through the change of page
         let closing = null;
@@ -245,7 +264,7 @@ function driveProfiles(ctx, options) {
             write('DM_EDIT', e, v => ui.selected('DM_EDIT', v));
             write('DM_COMFORT', MODES.indexOf(comfortMode()), v => ui.selected('DM_COMFORT', v));
             write('DM_DELAY', Math.max(0, DELAYS.indexOf(base.get('switchDelay'))), v => ui.selected('DM_DELAY', v));
-            write('DM_UNTIL', base.get('switchHide') === true ? 1 : 0, v => ui.selected('DM_UNTIL', v));
+            write('DM_UNTIL', options.veil ? Math.max(0, UNTIL.indexOf(base.get('switchUntil'))) : base.get('switchHide') === true ? 1 : 0, v => ui.selected('DM_UNTIL', v));
             const name = drive === 'comfort' ? t('Comfort', 'Comfort') : drive === 'sport' ? 'XtraBoost' : t('not read yet (XtraBoost)', 'necitit inca (XtraBoost)');
             // the car's own value next to it, so a mode read as the wrong layout can be seen and mapped
             let status = t('Driving mode: ', 'Mod de condus: ') + name + (raw !== null && raw !== undefined && drive ? ' (' + raw + ')' : '');

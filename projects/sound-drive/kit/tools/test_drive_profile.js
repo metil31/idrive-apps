@@ -160,15 +160,32 @@ async function main() {
     // with the car: BMW's display takes longer to leave XtraBoost than to enter it
     car = start({ switchDelay: -1 });
     car.go(4); car.go(28);
-    await wait(520);
+    await wait(700);
     assert.strictEqual(car.made.live.get('clusterX'), 2);
-    await wait(130);
+    await wait(160);
     assert.strictEqual(car.made.live.get('clusterX'), 1);
     car.go(4);
-    await wait(1000);
+    await wait(850);
     assert.strictEqual(car.made.live.get('clusterX'), 1);
     await wait(160);
     assert.strictEqual(car.made.live.get('clusterX'), 2);
+    // fading: out before the display changes, back in the new place after it
+    car = start({ switchDelay: -1, switchUntil: 'fade' }, { veil: true });
+    const now = () => [car.made.live.veiled(), car.made.live.get('clusterX')];
+    car.go(4); car.go(28);
+    assert.deepStrictEqual(now(), [false, 2]);
+    await wait(300);
+    assert.deepStrictEqual(now(), [true, 2]);
+    await wait(800);
+    assert.deepStrictEqual(now(), [true, 2]);
+    await wait(150);
+    assert.deepStrictEqual(now(), [false, 1]);
+    car.go(4); await wait(300); car.go(28);
+    assert.deepStrictEqual(now(), [false, 1], 'back again meanwhile');
+    // the same place in both layouts: nothing goes out
+    car = start({ switchDelay: -1, switchUntil: 'fade', clusterX: 2, show: 'hud' }, { veil: true });
+    car.go(4); car.go(28); await wait(300);
+    assert.deepStrictEqual(now(), [false, 2]);
     // no wait chosen, or one layout for all modes
     for (const more of [{ switchDelay: 0 }, { comfortMode: 'same' }]) {
         car = start(more, { cluster: 'all', output: null });

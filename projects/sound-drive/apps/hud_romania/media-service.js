@@ -23,6 +23,7 @@ function startService(ctx, deps) {
         const display = target ? { get: key => key === 'show' ? target : settings.get(key), boost: settings.boost } : settings;
         const activeTrack = target ? sampleTrack : outputTrack();
         out.update(activeTrack, display);
+        if (out.client && out.client.veil) out.client.veil(!target && !!settings.veiled && settings.veiled());
         const waitingForArt = activeTrack && out.artwork.needsRetry();
         if (waitingForArt && timer === null) {
             timer = setInterval(tick, 1000);

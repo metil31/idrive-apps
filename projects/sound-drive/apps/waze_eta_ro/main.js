@@ -35,7 +35,7 @@ const STYLES = ['bend', 'icon'];
 const ARRIVAL = { scale: 2, demoMs: 15000, demoFrom: 700, arrivedNear: 150, lostMs: 15000, showMs: 4000 };
 const DEMO_RUN = { from: 450, ms: 14000, stay: 2500 };
 // what each driving mode keeps of its own (Sport: the settings themselves; Comfort: its own copy)
-const PROFILE = { keys: [].concat(...PARTS.map(part => [part.enabled].concat(part.keys, part.style || []))), enables: PARTS.map(part => part.enabled),
+const PROFILE = { veil: true, keys: [].concat(...PARTS.map(part => [part.enabled].concat(part.keys, part.style || []))), enables: PARTS.map(part => part.enabled),
     cluster: [].concat(...PARTS.filter(part => part.target === 'panel').map(part => [part.enabled].concat(part.keys))) };
 const MOVES = { LEFT: [0, -10], RIGHT: [0, 10], UP: [1, -10], DOWN: [1, 10] };
 const STATUS = {
@@ -370,6 +370,7 @@ function background(ctx) {
             active.connect();
         }
         if (!connected) return;
+        if (client.veil) client.veil(!sample && settings.veiled());
         let busy = false;
         for (const part of PARTS) {
             const { target } = part;

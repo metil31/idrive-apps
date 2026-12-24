@@ -6,11 +6,16 @@
  *
  *   const FadingRender = withFade(ClusterRender);
  *   const client = new FadingRender('my_app');      client.pulse(ref)  dims the layer twice, to draw the eye
+ *                                                   client.veil(on)    all of the panel out, and back (veil.js)
  */
+const { withVeil } = require('./veil');
+
 const FADE_MS = 280, STEP_MS = 40, PULSE_MS = 1600;
 
-function withFade(Client, clock = { now: () => Date.now(), every: (fn, ms) => setInterval(fn, ms), clear: id => clearInterval(id) }) {
-    return class FadingRender extends Client {
+const CLOCK = { now: () => Date.now(), every: (fn, ms) => setInterval(fn, ms), clear: id => clearInterval(id) };
+
+function withFade(Client, clock = CLOCK) {
+    return class FadingRender extends withVeil(Client, clock === CLOCK ? undefined : clock) {
         constructor(...args) {
             super(...args);
             this._fades = new Map();        // ref -> { level, goal, pulseAt, gone }
@@ -37,7 +42,7 @@ function withFade(Client, clock = { now: () => Date.now(), every: (fn, ms) => se
 
         drop(ref) {
             const fade = this._fades.get(ref);
-            if (!fade || !fade.level) { this._fades.delete(ref); super.drop(ref); return; }
+            if (!fade || !fade.level || this.veiled(ref)) { this._fades.delete(ref); super.drop(ref); return; }
             fade.goal = 0; fade.gone = true; fade.pulseAt = null;
             this._run();
         }

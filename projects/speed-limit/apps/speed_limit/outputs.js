@@ -18,7 +18,8 @@
  * (visible 0): the display is given back after cluster-render's linger (3 s). stop() drops the layers and closes the
  * connection: cluster-render releases the surfaces at once.
  */
-const { ClusterRender } = require('./crclient');
+const { withVeil } = require('./kit/veil');
+const ClusterRender = withVeil(require('./crclient').ClusterRender);
 const { drawSign, signWidth, TEXTURE_SCALE } = require('./sign');
 const { junctionFrame } = require('./junction-sign');
 const { nextFrame, geometry } = require('./next-sign');
@@ -150,6 +151,7 @@ class Outputs {
     _apply(now = Date.now()) {
         const cr = this.cr;
         if (!cr || !cr.ready) return;
+        if (cr.veil) cr.veil(!!this.settings.veiled && this.settings.veiled());
         const blend = this._blend(now);
         ['hud', 'panel'].forEach((t) => {
             let L = this.layers[t];
