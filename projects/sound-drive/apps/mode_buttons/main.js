@@ -34,31 +34,31 @@ const request = raw => ({
 });
 
 function background({ app, settings, signals, log }) {
-    let proxy = null, opening = null;
+    let fes = null;             // the one connection that also hears the mode
     const listeners = new Set();
-    const open = () => proxy ? Promise.resolve(proxy) : opening || (opening = signals.proxy(FES, '1').then(made => { proxy = made; opening = null; return made; },
-        error => { opening = null; throw error; }));
     const learned = () => { try { return JSON.parse(settings.get('boostValue') || 'null'); } catch (error) { return null; } };
     const cycle = createCycle({
         list: button => listOf(settings, button),
         learned,
         learn: raw => settings.set('boostValue', JSON.stringify(raw)),
-        send: raw => open().then(fes => signals.set(fes, 'fesVehicleDynamicSwitchHMI', request(raw), 4000)).catch(error => { log.warn('driving mode: ' + error); throw error; }),
+        send: raw => (fes && fes.proxy ? Promise.resolve(signals.set(fes.proxy, 'fesVehicleDynamicSwitchHMI', request(raw), 4000)) : Promise.reject(new Error('no FES connection')))
+            .catch(error => { log.warn('driving mode: ' + error); throw error; }),
         changed: () => listeners.forEach(listener => listener()),
         now: () => { const [s, ns] = process.hrtime(); return s * 1000 + ns / 1e6; },
         setTimeout, clearTimeout,
     });
+    // the car says its state twice, with and without a checksum; some send only the second
+    const condition = value => {
+        const state = conditionOf(value && value.statusConditionVehicle);
+        if (state !== undefined) cycle.setReady(state === 10);
+    };
     const watches = [
-        watchRetry(signals, CONDITION, '1', { VehicleCondition: value => {
-            const condition = conditionOf(value && value.statusConditionVehicle);
-            if (condition !== undefined) cycle.setReady(condition === 10);
-        } }, log),
-        watchRetry(signals, FES, '1', { statusFESVehicleDynamicSwitchHMI: value => cycle.heard(value) }, log),
+        watchRetry(signals, FES, '1', { statusFESVehicleDynamicSwitchHMI: value => cycle.heard(value) }, log, { onAttach: made => { fes = made; } }),
+        watchRetry(signals, CONDITION, '1', { VehicleCondition: condition, vehicleConditionNoCrc: condition }, log),
     ];
     app.on('shutdown', () => {
         cycle.stop();
         watches.forEach(watch => watch.stop());
-        if (proxy && proxy.shutdown) Promise.resolve(proxy.shutdown()).catch(() => {});
     });
     return { cycle, learned, listen: listener => { listeners.add(listener); return () => listeners.delete(listener); } };
 }
@@ -73,6 +73,12 @@ function start(ctx) {
         if (what) return t('The car did not go to ', 'Masina nu a trecut in ') + name(what);
         return settings.get('enabled') === true ? t('Working', 'Functioneaza') : t('Off: the buttons are as BMW made them', 'Oprit: butoanele merg ca de la BMW');
     }
+    function asked() {
+        const { asked: key, tries, answer } = service.cycle.state;
+        if (!key) return t('Asked for: nothing yet', 'Cerut: nimic inca');
+        const what = { sent: t('sent', 'trimis'), taken: t('taken, waiting', 'primit, astept'), reached: t('done', 'reusit') };
+        return t('Asked for: ', 'Cerut: ') + name(key) + ' x' + tries + ', ' + (what[answer] || String(answer).slice(0, 60));
+    }
     function render() {
         if (!ui.isVisible('MAIN')) return;
         if (language.render()) shown.clear();
@@ -81,12 +87,17 @@ function start(ctx) {
         if (!service) return;
         write('MB_MODE', t('Mode now: ', 'Mod acum: ') + name(service.cycle.mode()), value => ui.text('MB_MODE', value));
         write('MB_STATE', problem(), value => ui.text('MB_STATE', value));
+        const ready = service.cycle.ready();
+        write('MB_READY', t('Car: ', 'Masina: ') + (ready === null ? t('state not known yet', 'stare necunoscuta inca') : ready ? 'READY' : t('not ready to drive', 'nu e in READY')), value => ui.text('MB_READY', value));
+        write('MB_ASKED', asked(), value => ui.text('MB_ASKED', value));
         const boost = service.learned();
         write('MB_FORGET', t('Learn XtraBoost again (now: ', 'Invata din nou XtraBoost (acum: ') + (boost === null ? BOOST_RAW : boost) + ')', value => ui.text('MB_FORGET', value));
         write('MB_LAST', t('Last: ', 'Ultimele: ') + (service.cycle.history.map(name).join(' > ') || '—'), value => ui.text('MB_LAST', value));
     }
     ui.onClick('MB_ON', () => settings.set('enabled', settings.get('enabled') !== true));
     for (const [key, id] of Object.entries(ROW_IDS)) ui.onClick(id, ({ row }) => { if (CHOICES[row]) settings.set(key, CHOICES[row]); });
+    ui.onClick('MB_TEST_1', () => { if (service) service.cycle.test('boost'); });
+    ui.onClick('MB_TEST_2', () => { if (service) service.cycle.test('individual'); });
     ui.onClick('MB_FORGET', () => settings.set('boostValue', ''));
     ui.onVisible((page, open) => { if (page === 'MAIN' && open) { shown.clear(); render(); } });
     settings.onChange(render);

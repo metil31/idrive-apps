@@ -35,15 +35,25 @@ function modeOf(value) {
  * null, learn(raw), send(raw) -> Promise, changed(), setTimeout, clearTimeout, now() }
  */
 function createCycle(deps) {
-    let ready = false, since = 0, current = null, reported = null, wish = null;
+    let ready = null, since = deps.now(), numbers = false, current = null, reported = null, wish = null;
     const history = [];
-    const state = { problem: null };
+    // for the menu: the last mode asked for, how often, and what came of it ('sent', 'taken', 'reached' or the error)
+    const state = { problem: null, asked: null, tries: 0, answer: null };
 
     const drop = () => { if (wish) deps.clearTimeout(wish.timer); wish = null; };
 
     function rawOf(key) {
-        if (key === BOOST) { const raw = deps.learned(); return raw === null ? BOOST_RAW : raw; }
-        return MODES.find(mode => mode[0] === key)[1];
+        if (key === BOOST) { const raw = deps.learned(); return raw !== null ? raw : numbers ? 23 : BOOST_RAW; }
+        return MODES.find(mode => mode[0] === key)[numbers ? 2 : 1];        // as the car itself says them
+    }
+
+    function want(key) {
+        drop();
+        state.problem = null;
+        Object.assign(state, { asked: key, tries: 0, answer: 'sent' });
+        current = key;
+        wish = { key, raw: rawOf(key), tries: 0, timer: null };
+        ask();
     }
 
     function ask() {
@@ -59,7 +69,9 @@ function createCycle(deps) {
         }
         mine.tries++;
         mine.timer = deps.setTimeout(ask, TRY_MS);
-        Promise.resolve().then(() => deps.send(mine.raw)).catch(() => {});
+        state.tries = mine.tries;
+        const answer = text => { if (wish === mine) { state.answer = text; deps.changed(); } };
+        Promise.resolve().then(() => deps.send(mine.raw)).then(() => answer('taken'), error => answer(String(error && error.message || error)));
     }
 
     function press(landed) {
@@ -70,38 +82,45 @@ function createCycle(deps) {
         if (at < 0 && (landed === BOOST || list.includes(landed))) return;
         const next = list[(at + 1) % list.length];
         if (next === landed) return;
-        current = next;
-        wish = { key: next, raw: rawOf(next), tries: 0, timer: null };
-        ask();
+        want(next);
     }
 
     return {
         state, history,
         mode: () => reported,
         waiting: () => wish && wish.key,
-        /** The car is ready to drive, or no longer. What it says right after is where it starts, not a press. */
+        ready: () => ready,
+        /** Ask for a mode from the menu, to see whether the car takes it. */
+        test(key) { if (ready !== false) { want(key); deps.changed(); } },
+        /**
+         * The car is ready to drive, or no longer. What it says right after is where it starts, not a press. As long as
+         * its state is not known at all, the buttons count: the app may have started in a car already running.
+         */
         setReady(on) {
             if (on === ready) return;
             ready = on;
-            since = deps.now();
+            if (!on) since = null;
+            else if (since === null) since = deps.now();
             drop();
-            current = reported = null;
+            current = reported;
             state.problem = null;
             deps.changed();
         },
         heard(value) {
             const mode = modeOf(value);
-            if (!mode || !ready) return;
+            if (!mode) return;
             const { raw } = mode, before = reported, boost = deps.learned();
             // once learned, only that name is XtraBoost; the other one is left alone
             const key = mode.key === BOOST && boost !== null && boost !== raw ? null : mode.key;
+            numbers = typeof raw === 'number';
             if (key !== null && key === before) return;
+            if (ready === false) { reported = current = key; deps.changed(); return; }
             // the button goes from Sport to XtraBoost: this is what the car calls it
             if (key === BOOST && before === 'sport' && !wish && boost === null) deps.learn(raw);
             reported = key;
             history.push(key === null ? String(raw) : key);
             if (history.length > 6) history.shift();
-            if (wish && key === wish.key) { drop(); state.problem = null; }
+            if (wish && key === wish.key) { drop(); state.problem = null; state.answer = 'reached'; }
             else if (before === null || deps.now() - since < SETTLE_MS || key === null) { drop(); current = key; }
             else { drop(); state.problem = null; press(key); }
             deps.changed();

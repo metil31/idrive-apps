@@ -103,12 +103,27 @@ function car(lists, more = {}, boost = 'BOOST') {
     assert.strictEqual(it.sent.length, 1);
     // what the car says as it starts is no press, and nothing is asked for while it is not ready
     it = car({ m1: ['individual'], m2: ['electric'] });
-    it.cycle.heard('PHEV_SPORT_STANDARD');
+    it.cycle.setReady(false); it.cycle.heard('PHEV_SPORT_STANDARD');
     it.cycle.setReady(true); it.cycle.heard('PHEV_SPORT_STANDARD'); it.time = 1000; it.cycle.heard('PHEV_HYBRID_STANDARD');
     await it.wait(5000);
     assert.deepStrictEqual(it.sent, []);
     it.cycle.setReady(false); it.cycle.heard('PHEV_SPORT_STANDARD'); await it.wait(5000);
     assert.deepStrictEqual(it.sent, []);
+    // the car said its mode before it was ready: the first press counts all the same
+    it = car({ m1: ['individual'] });
+    it.cycle.setReady(false); it.go('PHEV_HYBRID_STANDARD'); it.cycle.setReady(true); it.time = 6000;
+    assert.strictEqual(await it.m1(), 'PHEV_SPORT_INDIVIDUAL');
+    // started in a car already running, whose state never comes
+    it = car({ m1: ['individual'] });
+    it.go('PHEV_HYBRID_STANDARD'); it.time = 6000;
+    assert.deepStrictEqual([await it.m1(), it.cycle.ready(), it.cycle.state.answer], ['PHEV_SPORT_INDIVIDUAL', null, 'reached']);
+    // a car that says its modes as numbers is asked in numbers; the menu's own request, and an error it shows
+    it = car({});
+    it.cycle.heard(17); it.cycle.test('boost'); await it.wait(100);
+    assert.deepStrictEqual(it.sent, [23]);
+    it = car({}, { send: async () => { throw new Error('refused'); } });
+    it.go('PHEV_HYBRID_STANDARD'); it.cycle.test('boost'); await it.wait(100);
+    assert.strictEqual(it.cycle.state.answer, 'refused');
     // Sport Plus's name is not taken for XtraBoost once XtraBoost is known by another
     it = car({ m1: ['boost', 'individual'] }); it.boost = 'BOOST';
     await it.begin(); it.go('PHEV_HYBRID_STANDARD'); it.go('PHEV_SPORT_PLUS'); await it.wait(3000);
@@ -120,8 +135,8 @@ function car(lists, more = {}, boost = 'BOOST') {
     const spec = require('../../apps/mode_buttons/app.json'), values = new Map(spec.settings.map(entry => [entry.key, entry.default])), heard = [];
     const settings = { get: key => values.get(key), set(key, value) { values.set(key, value); heard.forEach(fn => fn(key, value)); }, onChange: fn => heard.push(fn) };
     const hooks = {}, sets = [], bus = new EventEmitter();
-    const signals = { watch: async (iface, instance, fields) => { Object.assign(hooks, fields); return { shutdown: async () => {} }; },
-        proxy: async () => ({ shutdown() {} }), set: async (proxy, field, value) => { sets.push([field, value.operationTargetModeDrivingExperience]); } };
+    const signals = { watch: async (iface, instance, fields) => { Object.assign(hooks, fields); return { proxy: { iface }, shutdown: async () => {} }; },
+        set: async (proxy, field, value) => { assert.strictEqual(proxy.iface, 'de.bmw.infotainment.drivingexcitement.FES'); sets.push([field, value.operationTargetModeDrivingExperience]); } };
     const service = app.background({ app: bus, settings, signals, log: { warn() {} } });
     const actions = {}, texts = {}, rows = {}, items = spec.screens[0].items;
     const ui = { onClick: (id, fn) => { assert.ok(id === 'APP_LANGUAGE' || items.some(item => item[1] === id), id); actions[id] = fn; }, onVisible() {}, isVisible: () => true, comp: () => null,
@@ -144,6 +159,10 @@ function car(lists, more = {}, boost = 'BOOST') {
     await new Promise(resolve => setTimeout(resolve, 20));
     assert.deepStrictEqual(sets, [['fesVehicleDynamicSwitchHMI', 'BOOST']]);
     assert.ok(/Sport/.test(texts.MB_MODE) && /Hybrid > Sport$/.test(texts.MB_LAST), texts.MB_LAST);
+    assert.ok(/READY/.test(texts.MB_READY) && /XtraBoost x1/.test(texts.MB_ASKED), texts.MB_ASKED);
+    actions.MB_TEST_2();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.deepStrictEqual(sets.pop(), ['fesVehicleDynamicSwitchHMI', 'PHEV_SPORT_INDIVIDUAL']);
     actions.MB_M1_1({ row: 2 }); actions.MB_M1_2({ row: 1 });
     assert.deepStrictEqual([values.get('m1First'), values.get('m1Second')], ['individual', 'boost']);
     assert.ok(/BOOST/.test(texts.MB_FORGET));
