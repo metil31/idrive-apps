@@ -8,15 +8,15 @@ Module._load = function (name, parent, isMain) {
     if (name === './kit/mgu') return { run: value => { app = value; } };
     return load.call(this, name.startsWith('./kit/') ? require('path').join(__dirname, '../runtime', name.slice(6)) : name, parent, isMain);
 };
-const { createCycle, modeOf, TRIES, TRY_MS, SETTLE_MS } = require('../../apps/mode_buttons/cycle');
+const { createCycle, modeOf, BOOST_RAW, TRIES, TRY_MS, SETTLE_MS } = require('../../apps/mode_buttons/cycle');
 require('../../apps/mode_buttons/main');
 
 assert.deepStrictEqual([modeOf({ actualValueModeDrivingExperience: 'PHEV_SPORT_STANDARD' }), modeOf(16), modeOf('BOOST').key, modeOf(28).key, modeOf('SIGNAL_UNBEFUELLT'), modeOf(63), modeOf(undefined), modeOf('ADAPTIVE').key],
     [{ key: 'sport', raw: 'PHEV_SPORT_STANDARD' }, { key: 'individual', raw: 16 }, 'boost', 'boost', null, null, null, null]);
 
 /** A car with BMW's own order on each button, that takes the requests it knows. */
-function car(lists, more = {}) {
-    const M1 = ['PHEV_SPORT_STANDARD', 'BOOST', 'PHEV_SPORT_INDIVIDUAL'], M2 = ['PHEV_HYBRID_STANDARD', 'PHEV_ELECTRIC_STANDARD', 'PHEV_BATTERYCONTROL'];
+function car(lists, more = {}, boost = 'BOOST') {
+    const M1 = ['PHEV_SPORT_STANDARD', boost, 'PHEV_SPORT_INDIVIDUAL'], M2 = ['PHEV_HYBRID_STANDARD', 'PHEV_ELECTRIC_STANDARD', 'PHEV_BATTERYCONTROL'];
     const it = { time: 0, mode: 'PHEV_HYBRID_STANDARD', boost: null, sent: [], timers: [], seen: [], refuses: [], late: false };
     const go = mode => { it.mode = mode; it.seen.push(mode); it.cycle.heard({ actualValueModeDrivingExperience: mode }); };
     it.go = go;
@@ -43,13 +43,21 @@ function car(lists, more = {}) {
 }
 
 (async () => {
-    // XtraBoost and Individual only; the first round teaches the car's name for XtraBoost
-    let it = car({ m1: ['boost', 'individual'] });
+    // an X3 30e: XtraBoost is PHEV_SPORT_PLUS, right from the first press
+    let it = car({ m1: ['boost', 'individual'] }, {}, 'PHEV_SPORT_PLUS');
     await it.begin();
-    assert.strictEqual(await it.m1(), 'PHEV_SPORT_STANDARD', 'XtraBoost is not known yet: nothing is asked for');
-    assert.deepStrictEqual([it.sent, it.cycle.state.problem], [[], 'learn']);
+    const first = [];
+    for (let i = 0; i < 4; i++) first.push(await it.m1());
+    assert.deepStrictEqual(first, ['PHEV_SPORT_PLUS', 'PHEV_SPORT_INDIVIDUAL', 'PHEV_SPORT_PLUS', 'PHEV_SPORT_INDIVIDUAL']);
+    assert.deepStrictEqual(it.sent, [BOOST_RAW, BOOST_RAW]);
+    // a car that calls it BOOST: its button teaches the name
+    it = car({ m1: ['boost', 'individual'] }); it.refuses = ['PHEV_SPORT_PLUS'];
+    await it.begin();
+    await it.m1(); await it.wait(TRIES * TRY_MS + 100);
+    assert.strictEqual(it.mode, 'PHEV_SPORT_STANDARD');
     assert.strictEqual(await it.m1(), 'BOOST');
     assert.strictEqual(it.boost, 'BOOST');
+    it.sent.length = 0;
     const round = [];
     for (let i = 0; i < 5; i++) round.push(await it.m1());
     assert.deepStrictEqual(round, ['PHEV_SPORT_INDIVIDUAL', 'BOOST', 'PHEV_SPORT_INDIVIDUAL', 'BOOST', 'PHEV_SPORT_INDIVIDUAL']);

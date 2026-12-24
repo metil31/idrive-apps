@@ -5,8 +5,8 @@
  *
  * The app cannot see the buttons, only the mode the car goes to: a change into a Sport mode is a press of M1, into any
  * other one a press of M2. When that mode is not the next one of the button's own list, the next one is asked for.
- * XtraBoost and Sport Plus are different modes, and the unit's name for XtraBoost is not certain: it is learned from
- * the car the first time the driver goes there with the button, and never asked for before that.
+ * An X3 30e calls XtraBoost PHEV_SPORT_PLUS (seen in the car, as in drive-profile.js). A car that goes to BOOST from
+ * Sport with its button is believed instead, and from then on only the name it used is XtraBoost.
  */
 
 // the plug-in hybrid's modes: [key, the car's name, its number]
@@ -15,7 +15,7 @@ const MODES = [
     ['hybrid', 'PHEV_HYBRID_STANDARD', 17], ['hybridEco', 'PHEV_HYBRID_ECO', 18], ['hybridComfort', 'PHEV_HYBRID_COMFORT', 19],
     ['electric', 'PHEV_ELECTRIC_STANDARD', 20], ['electricIndividual', 'PHEV_ELECTRIC_INDIVIDUAL', 21], ['battery', 'PHEV_BATTERYCONTROL', 22],
 ];
-const BOOST = 'boost', BOOST_NAMES = ['BOOST', '28', 'PHEV_SPORT_PLUS', '23'];
+const BOOST = 'boost', BOOST_RAW = 'PHEV_SPORT_PLUS', BOOST_NAMES = ['BOOST', '28', 'PHEV_SPORT_PLUS', '23'];
 const SPORTS = ['sport', 'individual', BOOST];
 const TRIES = 3, TRY_MS = 1500, SETTLE_MS = 4000;
 
@@ -40,7 +40,7 @@ function createCycle(deps) {
     const drop = () => { if (wish) deps.clearTimeout(wish.timer); wish = null; };
 
     function rawOf(key) {
-        if (key === BOOST) { const raw = deps.learned(); return raw === undefined || raw === '' ? null : raw; }
+        if (key === BOOST) { const raw = deps.learned(); return raw === null ? BOOST_RAW : raw; }
         return MODES.find(mode => mode[0] === key)[1];
     }
 
@@ -68,10 +68,8 @@ function createCycle(deps) {
         if (at < 0 && landed === BOOST) return;             // straight into XtraBoost: the driver means it
         const next = list[(at + 1) % list.length];
         if (next === landed) return;
-        const raw = rawOf(next);
-        if (raw === null) { state.problem = 'learn'; return; }
         current = next;
-        wish = { key: next, raw, tries: 0, timer: null };
+        wish = { key: next, raw: rawOf(next), tries: 0, timer: null };
         ask();
     }
 
@@ -93,7 +91,7 @@ function createCycle(deps) {
             const mode = modeOf(value);
             if (!mode || !ready) return;
             const { raw } = mode, before = reported, boost = deps.learned();
-            // of the two names only the learned one is XtraBoost; the other is Sport Plus, which is left alone
+            // once learned, only that name is XtraBoost; the other one is left alone
             const key = mode.key === BOOST && boost !== null && boost !== raw ? null : mode.key;
             if (key !== null && key === before) return;
             // the button goes from Sport to XtraBoost: this is what the car calls it
@@ -110,4 +108,4 @@ function createCycle(deps) {
     };
 }
 
-module.exports = { createCycle, modeOf, MODES, BOOST, TRIES, TRY_MS, SETTLE_MS };
+module.exports = { createCycle, modeOf, MODES, BOOST, BOOST_RAW, TRIES, TRY_MS, SETTLE_MS };

@@ -2,7 +2,7 @@
   "id": "mode_buttons",
   "title": "M1 M2 Buttons",
   "description": "Plug-in hybrids: choose which driving modes the SPORT and HYBRID buttons go through, for example only XtraBoost and Sport Individual. It asks the car for the mode, as its own switch does, right after you press. Off until you switch it on.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",

@@ -8,7 +8,7 @@ const mgu = require('./kit/mgu');
 const { conditionOf } = require('./kit/car');
 const { menuLanguage } = require('./kit/menu-language');
 const { watchRetry } = require('./kit/watch-retry');
-const { createCycle } = require('./cycle');
+const { createCycle, BOOST_RAW } = require('./cycle');
 
 const FES = 'de.bmw.infotainment.drivingexcitement.FES', CONDITION = 'de.bmw.infrastructure.VehicleCondition';
 const NAMES = { boost: ['XtraBoost', 'XtraBoost'], sport: ['Sport', 'Sport'], individual: ['Sport Individual', 'Sport Individual'],
@@ -68,9 +68,8 @@ function start(ctx) {
     const write = (id, value, how) => { if (shown.get(id) !== value) { shown.set(id, value); how(value); } };
     const name = key => NAMES[key] ? t(...NAMES[key]) : key || '—';
     function problem() {
-        const { problem: what } = service.cycle.state, list = ['m1', 'm2'].map(button => listOf(settings, button)).reduce((all, one) => all.concat(one), []);
-        if (service.learned() === null && list.includes('boost')) return t('Go to XtraBoost once with the button, so it is known', 'Treci o data prin XtraBoost din buton, ca sa fie invatat');
-        if (what && what !== 'learn') return t('The car did not go to ', 'Masina nu a trecut in ') + name(what);
+        const { problem: what } = service.cycle.state;
+        if (what) return t('The car did not go to ', 'Masina nu a trecut in ') + name(what);
         return settings.get('enabled') === true ? t('Working', 'Functioneaza') : t('Off: the buttons are as BMW made them', 'Oprit: butoanele merg ca de la BMW');
     }
     function render() {
@@ -82,7 +81,7 @@ function start(ctx) {
         write('MB_MODE', t('Mode now: ', 'Mod acum: ') + name(service.cycle.mode()), value => ui.text('MB_MODE', value));
         write('MB_STATE', problem(), value => ui.text('MB_STATE', value));
         const boost = service.learned();
-        write('MB_FORGET', t('Learn XtraBoost again (now: ', 'Invata din nou XtraBoost (acum: ') + (boost === null ? '—' : boost) + ')', value => ui.text('MB_FORGET', value));
+        write('MB_FORGET', t('Learn XtraBoost again (now: ', 'Invata din nou XtraBoost (acum: ') + (boost === null ? BOOST_RAW : boost) + ')', value => ui.text('MB_FORGET', value));
         write('MB_LAST', t('Last: ', 'Ultimele: ') + (service.cycle.history.map(name).join(' > ') || '—'), value => ui.text('MB_LAST', value));
     }
     ui.onClick('MB_ON', () => settings.set('enabled', settings.get('enabled') !== true));

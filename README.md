@@ -20,7 +20,7 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 | **Cluster Logo** | 0.8.2 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, a light sweep, a glow and streaks in XtraBoost, and optional Christmas hat, snow and lights |
 | **Drive Temps** | 0.2.1 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
-| **M1 M2 Buttons** | 0.1.0 | Plug-in hybrids: which driving modes the SPORT (M1) and HYBRID (M2) buttons go through, for example only XtraBoost and Sport Individual |
+| **M1 M2 Buttons** | 0.1.1 | Plug-in hybrids: which driving modes the SPORT (M1) and HYBRID (M2) buttons go through, for example only XtraBoost and Sport Individual |
 | **Nav Data Test** | 0.2.0 | Temporary: shows whether the phone's navigation app sends turns to the car. Reads only |
 | **Waze CarPlay Reader** | 0.3.4 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
 
@@ -111,9 +111,8 @@ list, it asks the car for the right one, as the car's own switch does, so the sk
 mode chosen in the iDrive menu counts as a press too. It asks only when the car is ready to drive, at most three times
 for a press, and leaves the car where it is when it does not go there.
 
-XtraBoost and Sport Plus are different modes. The app learns which one is XtraBoost when the button first goes there
-from Sport, asks for nothing before that, and never takes Sport Plus for it afterwards. **Learn XtraBoost again**
-forgets it.
+An X3 30e reports XtraBoost as `PHEV_SPORT_PLUS`, so that is what is asked for. If the button takes a car from Sport to
+`BOOST` instead, the app keeps that name; **Learn XtraBoost again** forgets it.
 
 ## Nav Data Test
 
