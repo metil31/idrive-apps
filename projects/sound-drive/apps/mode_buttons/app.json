@@ -1,0 +1,391 @@
+{
+  "id": "mode_buttons",
+  "title": "M1 M2 Buttons",
+  "description": "Plug-in hybrids: choose which driving modes the SPORT and HYBRID buttons go through, for example only XtraBoost and Sport Individual. It asks the car for the mode, as its own switch does, right after you press. Off until you switch it on.",
+  "version": "0.1.0",
+  "language": "en",
+  "license": "MIT",
+  "vendor": "custom",
+  "loggingId": "MBTN",
+  "mguHmi": [
+    "ID7"
+  ],
+  "autostart": true,
+  "signals": {
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "_optional": "the driving mode, and the request for another one",
+      "statusFESVehicleDynamicSwitchHMI": "rs",
+      "fesVehicleDynamicSwitchHMI": "w"
+    },
+    "de.bmw.infrastructure.VehicleCondition": {
+      "_optional": "nothing is asked for unless the car is ready to drive",
+      "VehicleCondition": "s"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "menu",
+      "title": "M1 M2 Buttons",
+      "settings": true,
+      "items": [
+        [
+          "dropdown",
+          "APP_LANGUAGE",
+          "Language",
+          [
+            "English",
+            "Romana"
+          ]
+        ],
+        [
+          "checkbox",
+          "MB_ON",
+          "I choose the buttons' modes"
+        ],
+        [
+          "text",
+          "MB_STATE",
+          "Off"
+        ],
+        [
+          "text",
+          "MB_MODE",
+          "Mode now: -"
+        ],
+        [
+          "text",
+          "MB_LAST",
+          "Last: -"
+        ],
+        [
+          "text",
+          "MB_M1",
+          "M1 (SPORT button)"
+        ],
+        [
+          "dropdown",
+          "MB_M1_1",
+          "M1: first press",
+          [
+            "As the car does",
+            "XtraBoost",
+            "Sport Individual",
+            "Sport",
+            "Hybrid",
+            "Hybrid Eco Pro",
+            "Hybrid Comfort",
+            "Electric",
+            "Electric Individual",
+            "Battery Control"
+          ]
+        ],
+        [
+          "dropdown",
+          "MB_M1_2",
+          "M1: then",
+          [
+            "Nothing",
+            "XtraBoost",
+            "Sport Individual",
+            "Sport",
+            "Hybrid",
+            "Hybrid Eco Pro",
+            "Hybrid Comfort",
+            "Electric",
+            "Electric Individual",
+            "Battery Control"
+          ]
+        ],
+        [
+          "dropdown",
+          "MB_M1_3",
+          "M1: then, third",
+          [
+            "Nothing",
+            "XtraBoost",
+            "Sport Individual",
+            "Sport",
+            "Hybrid",
+            "Hybrid Eco Pro",
+            "Hybrid Comfort",
+            "Electric",
+            "Electric Individual",
+            "Battery Control"
+          ]
+        ],
+        [
+          "text",
+          "MB_M2",
+          "M2 (HYBRID button)"
+        ],
+        [
+          "dropdown",
+          "MB_M2_1",
+          "M2: first press",
+          [
+            "As the car does",
+            "XtraBoost",
+            "Sport Individual",
+            "Sport",
+            "Hybrid",
+            "Hybrid Eco Pro",
+            "Hybrid Comfort",
+            "Electric",
+            "Electric Individual",
+            "Battery Control"
+          ]
+        ],
+        [
+          "dropdown",
+          "MB_M2_2",
+          "M2: then",
+          [
+            "Nothing",
+            "XtraBoost",
+            "Sport Individual",
+            "Sport",
+            "Hybrid",
+            "Hybrid Eco Pro",
+            "Hybrid Comfort",
+            "Electric",
+            "Electric Individual",
+            "Battery Control"
+          ]
+        ],
+        [
+          "dropdown",
+          "MB_M2_3",
+          "M2: then, third",
+          [
+            "Nothing",
+            "XtraBoost",
+            "Sport Individual",
+            "Sport",
+            "Hybrid",
+            "Hybrid Eco Pro",
+            "Hybrid Comfort",
+            "Electric",
+            "Electric Individual",
+            "Battery Control"
+          ]
+        ],
+        [
+          "button",
+          "MB_FORGET",
+          "Learn XtraBoost again"
+        ]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "menuLanguage",
+      "label": "Language",
+      "type": "choice",
+      "default": "ro",
+      "options": [
+        [
+          "en",
+          "English"
+        ],
+        [
+          "ro",
+          "Romana"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "enabled",
+      "label": "enabled",
+      "type": "bool",
+      "default": false,
+      "hidden": true
+    },
+    {
+      "key": "m1First",
+      "label": "m1First",
+      "type": "string",
+      "default": "boost",
+      "hidden": true
+    },
+    {
+      "key": "m1Second",
+      "label": "m1Second",
+      "type": "string",
+      "default": "individual",
+      "hidden": true
+    },
+    {
+      "key": "m1Third",
+      "label": "m1Third",
+      "type": "string",
+      "default": "none",
+      "hidden": true
+    },
+    {
+      "key": "m2First",
+      "label": "m2First",
+      "type": "string",
+      "default": "none",
+      "hidden": true
+    },
+    {
+      "key": "m2Second",
+      "label": "m2Second",
+      "type": "string",
+      "default": "none",
+      "hidden": true
+    },
+    {
+      "key": "m2Third",
+      "label": "m2Third",
+      "type": "string",
+      "default": "none",
+      "hidden": true
+    },
+    {
+      "key": "boostValue",
+      "label": "boostValue",
+      "type": "string",
+      "default": "",
+      "hidden": true
+    },
+    {
+      "key": "renderer",
+      "label": "Renderer",
+      "type": "choice",
+      "default": "software",
+      "options": [
+        [
+          "software",
+          "Software"
+        ]
+      ],
+      "hidden": true
+    }
+  ],
+  "config": {
+    "menuRomanian": {
+      "APP_LANGUAGE": [
+        "Limba",
+        [
+          "English",
+          "Romana"
+        ]
+      ],
+      "MB_ON": [
+        "Aleg eu modurile butoanelor"
+      ],
+      "MB_MODE": [
+        "Mod acum: -"
+      ],
+      "MB_STATE": [
+        "Oprit"
+      ],
+      "MB_LAST": [
+        "Ultimele: -"
+      ],
+      "MB_M1": [
+        "M1 (butonul SPORT)"
+      ],
+      "MB_M2": [
+        "M2 (butonul HYBRID)"
+      ],
+      "MB_M1_1": [
+        "M1: prima apasare",
+        [
+          "Ca de la BMW",
+          "XtraBoost",
+          "Sport Individual",
+          "Sport",
+          "Hybrid",
+          "Hybrid Eco Pro",
+          "Hybrid Comfort",
+          "Electric",
+          "Electric Individual",
+          "Battery Control"
+        ]
+      ],
+      "MB_M1_2": [
+        "M1: apoi",
+        [
+          "Nimic",
+          "XtraBoost",
+          "Sport Individual",
+          "Sport",
+          "Hybrid",
+          "Hybrid Eco Pro",
+          "Hybrid Comfort",
+          "Electric",
+          "Electric Individual",
+          "Battery Control"
+        ]
+      ],
+      "MB_M1_3": [
+        "M1: apoi, al treilea",
+        [
+          "Nimic",
+          "XtraBoost",
+          "Sport Individual",
+          "Sport",
+          "Hybrid",
+          "Hybrid Eco Pro",
+          "Hybrid Comfort",
+          "Electric",
+          "Electric Individual",
+          "Battery Control"
+        ]
+      ],
+      "MB_M2_1": [
+        "M2: prima apasare",
+        [
+          "Ca de la BMW",
+          "XtraBoost",
+          "Sport Individual",
+          "Sport",
+          "Hybrid",
+          "Hybrid Eco Pro",
+          "Hybrid Comfort",
+          "Electric",
+          "Electric Individual",
+          "Battery Control"
+        ]
+      ],
+      "MB_M2_2": [
+        "M2: apoi",
+        [
+          "Nimic",
+          "XtraBoost",
+          "Sport Individual",
+          "Sport",
+          "Hybrid",
+          "Hybrid Eco Pro",
+          "Hybrid Comfort",
+          "Electric",
+          "Electric Individual",
+          "Battery Control"
+        ]
+      ],
+      "MB_M2_3": [
+        "M2: apoi, al treilea",
+        [
+          "Nimic",
+          "XtraBoost",
+          "Sport Individual",
+          "Sport",
+          "Hybrid",
+          "Hybrid Eco Pro",
+          "Hybrid Comfort",
+          "Electric",
+          "Electric Individual",
+          "Battery Control"
+        ]
+      ],
+      "MB_FORGET": [
+        "Invata din nou XtraBoost"
+      ]
+    }
+  }
+}

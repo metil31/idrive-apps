@@ -20,6 +20,7 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 | **Cluster Logo** | 0.8.2 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, a light sweep, a glow and streaks in XtraBoost, and optional Christmas hat, snow and lights |
 | **Drive Temps** | 0.2.1 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
+| **M1 M2 Buttons** | 0.1.0 | Plug-in hybrids: which driving modes the SPORT (M1) and HYBRID (M2) buttons go through, for example only XtraBoost and Sport Individual |
 | **Nav Data Test** | 0.2.0 | Temporary: shows whether the phone's navigation app sends turns to the car. Reads only |
 | **Waze CarPlay Reader** | 0.3.4 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
 
@@ -99,6 +100,20 @@ Gearbox oil is available on supported vehicles, from a changing BMW temperature 
 Enable **Show cold engine icon** in **Cold engine indicator** to display a blue car and thermometer while the vehicle is in READY and engine oil is below its warm threshold. If oil temperature is unavailable, the indicator uses coolant and its configured threshold. The icon has separate position and size controls and a stationary demo.
 
 With **Hide**, readings leave once warm. A reading comes back in red, with a short pulse, at 140 °C engine oil, 115 °C coolant or 120 °C gearbox oil, and leaves again 5 °C lower. The limits are adjustable estimates: no published values were found for this car, so they sit below the protection limits BMW documents for other models ([N54 engine](https://mbworld.org/forums/attachments/w211-amg/120980d1199122986-bmw-unveils-new-bi-turbo-v8-engine-pages-n54-engine-2.pdf), [hybrid gearbox](https://static.nhtsa.gov/odi/tsbs/2016/MC-10151357-9999.pdf)). The car's own warnings always come first. Alerts need the sensor and at least one display switched on.
+
+## M1 M2 Buttons
+
+Off until **I choose the buttons' modes** is ticked. M1 then goes between XtraBoost and Sport Individual; M2 stays as
+the car does it until a list is chosen. Up to three modes for each button.
+
+The app cannot see the buttons, only the mode the car goes to. When a press lands on a mode that is not next in the
+list, it asks the car for the right one, as the car's own switch does, so the skipped mode can show for a moment. A
+mode chosen in the iDrive menu counts as a press too. It asks only when the car is ready to drive, at most three times
+for a press, and leaves the car where it is when it does not go there.
+
+XtraBoost and Sport Plus are different modes. The app learns which one is XtraBoost when the button first goes there
+from Sport, asks for nothing before that, and never takes Sport Plus for it afterwards. **Learn XtraBoost again**
+forgets it.
 
 ## Nav Data Test
 
