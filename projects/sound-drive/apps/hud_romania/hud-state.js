@@ -5,6 +5,8 @@ const { BlinkClock } = require('./kit/blink-clock');
 const { NEAR, FRAME_MS } = require('./kit/arrival-flag');
 
 const MOVE_MS = 40;
+// from a message of the car to the picture on the windscreen, filmed in the car (24 Dec 2026): the arrows are drawn this much ahead
+const LEAD_MS = 130;
 const INDICATOR_MS = 8000;
 const LEAVE_MS = 360;           // the last arrow sliding off when the signal is cancelled
 const ETA_MS = 30000;
@@ -164,7 +166,7 @@ class HudState {
         const direction = this.awake && settings.get('indicators') && fresh(now, this.signalAt, INDICATOR_MS)
             ? this.signal : 'off';
         const shift = Number(settings.get('indicatorShift')) || 0;       // the arrows later or earlier than the lamps
-        const phase = this.beat.phase(now - shift), route = this.route;
+        const phase = this.beat.phase(now + LEAD_MS - shift), route = this.route;
         const shown = this.awake && settings.get('eta') && this.carplayRoute() && route && fresh(now, this.routeAt, ETA_MS);
         const gone = this.left && this.awake && settings.get('indicators') ? (now - this.left.at) / LEAVE_MS : 1;
         return { direction, phase, leaving: gone >= 0 && gone < 1 ? { direction: this.left.direction, part: gone } : null,
@@ -185,4 +187,4 @@ function moment({ direction, phase }) {
     return direction === 'both' ? MOVE_MS : Math.max(MOVE_MS, restOf(phase));
 }
 
-module.exports = { HudState, decodeWaypoints, routeLabel, field, indicator, moment, INDICATOR_MS, ETA_MS };
+module.exports = { HudState, decodeWaypoints, routeLabel, field, indicator, moment, LEAD_MS, INDICATOR_MS, ETA_MS };

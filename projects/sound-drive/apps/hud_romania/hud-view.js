@@ -10,6 +10,7 @@ const Y = { high: 122, middle: 186, low: 252 };
 const ARROW_W = 40, ARROW_H = 30;
 const ARROW = [[-14, -5], [0, -5], [0, -11], [14, 0], [0, 11], [0, 5], [-14, 5]];
 const GREEN = [67, 255, 107], RED = [238, 48, 56], DIM_ALPHA = 0.57;
+const HEAD = 0.3;               // so much of the arrow is there as the lamp comes on; the rest fills
 const LEAVE_BACK = 30, LEAVE_WAY = 23, GHOSTS = 4;
 const TAIL_W = 60, TAIL_H = 16, TAIL_COLORS = [[90, 170, 240], [68, 102, 200], [238, 67, 82]];
 // the HUD's top class: a theme that takes the HUD (its own HUD in Sport) draws in the classes below, so ours stay over it
@@ -118,8 +119,8 @@ class HudOutput {
         const y = boundedSetting(settings, 'indicatorY', 286, 126, 366) - ARROW_H / 2;
         const halfGap = boundedSetting(settings, 'indicatorGap', 362, 122, 482) / 2;
         const hazards = view.direction === 'both', color = hazards ? RED : GREEN;
-        const { part, light } = hazards ? { part: 1, light: pulse(view.phase) } : fill(view.phase);
-        const level = Math.round(light * (dim ? DIM_ALPHA : 1) * 20) / 20, filled = Math.round(part * 14) / 14;
+        const { part, light } = hazards ? { part: 1, light: pulse(view.phase) } : fill(view.phase), whole = HEAD + (1 - HEAD) * part;
+        const level = Math.round(light * (dim ? DIM_ALPHA : 1) * 20) / 20, filled = Math.round(whole * 14) / 14;
         // the picture is drawn once; only its place and opacity move
         if (view.leaving) {
             const { direction, part } = view.leaving, side = direction === 'left' ? -1 : 1, gone = smooth(part);

@@ -14,7 +14,7 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 
 | App | Current version | Function |
 | --- | --- | --- |
-| **Metil's HUD Apps** | 0.6.0 | Turn signals, native CarPlay ETA, now-playing information, and the NAV and MAP keys opening CarPlay |
+| **Metil's HUD Apps** | 0.6.1 | Turn signals, native CarPlay ETA, now-playing information, and the NAV and MAP keys opening CarPlay |
 | **Waze ETA iOS** | 0.6.0 | Waze ETA, turns with an arrow that bends as you get closer, roundabout exit number, lane guidance and forks |
 | **Speed Limit Romania** | 1.8.0 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
 | **Cluster Logo** | 0.8.4 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, a light sweep, a glow and streaks in XtraBoost, and optional Christmas hat, snow and lights |
@@ -79,7 +79,7 @@ Media shows the current song and artist on the HUD, the full instrument cluster,
 
 A short press of NAV or MAP on the controller opens CarPlay, on the app last used there, with or without a route. The BMW map may show for a moment first. Hold the key for the BMW map; a further option opens it when the key is pressed in CarPlay. Do not run it together with iDrive Buttons or Auto Drive Mode by shakhid, which do the same.
 
-The turn signals fill from the tail to the tip, in step with the car's own lamps: the app listens for each flash and measures the time between them. **Arrows against the cluster** moves them up to 150 ms earlier or later. When the signal is cancelled, the arrow slides off to its side. The hazards are red and swell on both sides together. In XtraBoost and every Sport mode a turn signal trails streaks in the M colours, with a switch of its own.
+The turn signals fill from the tail to the tip, in step with the car's own lamps: the app listens for each flash and measures the time between them, and draws a little ahead because the picture needs about 0.13 s to reach the windscreen. **Arrows against the cluster** moves them up to 150 ms earlier or later. When the signal is cancelled, the arrow slides off to its side. The hazards are red and swell on both sides together, brightest while the lamps are on. In XtraBoost and every Sport mode a turn signal trails streaks in the M colours, with a switch of its own.
 
 Turn signals and native ETA schedule updates for the next visible change. Media reads playback status from the BMW CarPlay media service and only runs the short artwork retry timer while an album cover is pending.
 

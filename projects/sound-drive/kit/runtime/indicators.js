@@ -5,7 +5,7 @@
  *
  *   indicator(value) -> 'left' | 'right' | 'both' | 'off' | null (says nothing)
  *   fill(phase)      -> { part, light }: how far a dynamic turn signal is filled and how bright it is, phase in ms
- *   pulse(phase)     -> the brightness of the hazards, both sides swelling together
+ *   pulse(phase)     -> the brightness of the hazards, both sides swelling together, brightest while the lamps are on
  */
 // drawn over a cycle of this length; blink-clock.js fits it to the car's own
 const HALF_MS = 330, CYCLE_MS = 2 * HALF_MS, FILL_MS = 200, OUT_MS = 100;
@@ -53,7 +53,7 @@ function fill(phase) {
     if (phase < HALF_MS) return { part: smooth(phase / FILL_MS), light: 1 };
     return { part: 1, light: Math.max(0, 1 - (phase - HALF_MS) / OUT_MS) };
 }
-const pulse = phase => 0.35 + 0.65 * (0.5 - 0.5 * Math.cos(2 * Math.PI * phase / CYCLE_MS));
+const pulse = phase => 0.35 + 0.65 * (0.5 - 0.5 * Math.cos(2 * Math.PI * (phase / CYCLE_MS + 0.25)));
 
 /** How long the picture stays as it is at this phase: 0 while it moves. */
 function restOf(phase) {
