@@ -2,7 +2,7 @@
   "id": "mode_buttons",
   "title": "M1 M2 Buttons",
   "description": "Plug-in hybrids: choose which driving modes the SPORT and HYBRID buttons go through, for example only XtraBoost and Sport Individual. It asks the car for the mode, as its own switch does, right after you press. Off until you switch it on.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -66,7 +66,7 @@
         [
           "dropdown",
           "MB_M1_1",
-          "M1: first press",
+          "M1: first mode",
           [
             "As the car does",
             "XtraBoost",
@@ -83,7 +83,7 @@
         [
           "dropdown",
           "MB_M1_2",
-          "M1: then",
+          "M1: second mode",
           [
             "Nothing",
             "XtraBoost",
@@ -100,7 +100,7 @@
         [
           "dropdown",
           "MB_M1_3",
-          "M1: then, third",
+          "M1: third mode",
           [
             "Nothing",
             "XtraBoost",
@@ -122,7 +122,7 @@
         [
           "dropdown",
           "MB_M2_1",
-          "M2: first press",
+          "M2: first mode",
           [
             "As the car does",
             "XtraBoost",
@@ -139,7 +139,7 @@
         [
           "dropdown",
           "MB_M2_2",
-          "M2: then",
+          "M2: second mode",
           [
             "Nothing",
             "XtraBoost",
@@ -156,7 +156,7 @@
         [
           "dropdown",
           "MB_M2_3",
-          "M2: then, third",
+          "M2: third mode",
           [
             "Nothing",
             "XtraBoost",
@@ -178,26 +178,9 @@
         [
           "dropdown",
           "MB_BOTH_1",
-          "M1 + M2: first press",
+          "M1 + M2: mode",
           [
             "As the car does",
-            "XtraBoost",
-            "Sport Individual",
-            "Sport",
-            "Hybrid",
-            "Hybrid Eco Pro",
-            "Hybrid Comfort",
-            "Electric",
-            "Electric Individual",
-            "Battery Control"
-          ]
-        ],
-        [
-          "dropdown",
-          "MB_BOTH_2",
-          "M1 + M2: then",
-          [
-            "Nothing",
             "XtraBoost",
             "Sport Individual",
             "Sport",
@@ -292,13 +275,6 @@
       "hidden": true
     },
     {
-      "key": "bothSecond",
-      "label": "bothSecond",
-      "type": "string",
-      "default": "none",
-      "hidden": true
-    },
-    {
       "key": "boostValue",
       "label": "boostValue",
       "type": "string",
@@ -347,7 +323,7 @@
         "M2 (butonul HYBRID)"
       ],
       "MB_M1_1": [
-        "M1: prima apasare",
+        "M1: primul mod",
         [
           "Ca de la BMW",
           "XtraBoost",
@@ -362,7 +338,7 @@
         ]
       ],
       "MB_M1_2": [
-        "M1: apoi",
+        "M1: al doilea mod",
         [
           "Nimic",
           "XtraBoost",
@@ -377,7 +353,7 @@
         ]
       ],
       "MB_M1_3": [
-        "M1: apoi, al treilea",
+        "M1: al treilea mod",
         [
           "Nimic",
           "XtraBoost",
@@ -392,7 +368,7 @@
         ]
       ],
       "MB_M2_1": [
-        "M2: prima apasare",
+        "M2: primul mod",
         [
           "Ca de la BMW",
           "XtraBoost",
@@ -407,7 +383,7 @@
         ]
       ],
       "MB_M2_2": [
-        "M2: apoi",
+        "M2: al doilea mod",
         [
           "Nimic",
           "XtraBoost",
@@ -422,7 +398,7 @@
         ]
       ],
       "MB_M2_3": [
-        "M2: apoi, al treilea",
+        "M2: al treilea mod",
         [
           "Nimic",
           "XtraBoost",
@@ -443,24 +419,9 @@
         "M1 + M2 impreuna (ELECTRIC)"
       ],
       "MB_BOTH_1": [
-        "M1 + M2: prima apasare",
+        "M1 + M2: modul",
         [
           "Ca de la BMW",
-          "XtraBoost",
-          "Sport Individual",
-          "Sport",
-          "Hybrid",
-          "Hybrid Eco Pro",
-          "Hybrid Comfort",
-          "Electric",
-          "Electric Individual",
-          "Battery Control"
-        ]
-      ],
-      "MB_BOTH_2": [
-        "M1 + M2: apoi",
-        [
-          "Nimic",
           "XtraBoost",
           "Sport Individual",
           "Sport",

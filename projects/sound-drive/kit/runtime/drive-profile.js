@@ -26,7 +26,9 @@
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const FIELD = 'statusFESVehicleDynamicSwitchHMI';
 const MODES = ['same', 'own', 'hide'];
-const CLOSE_MS = 1500, DELAYS = [0, 500, 1000, 1500, 2000, 3000];
+const CLOSE_MS = 1500, AUTO = -1, DELAYS = [AUTO, 0, 500, 1000, 1500, 2000, 3000];
+// how long BMW's cluster takes to change its layout after the mode (an X3 30e, filmed 2026-12-23)
+const INTO_BOOST_MS = 600, OUT_OF_BOOST_MS = 1100;
 const instances = new WeakMap();
 
 /** 'sport' (the XtraBoost layout), 'comfort' or null (not a driving mode). Wire numbers as Redline reads them:
@@ -119,7 +121,7 @@ function driveProfiles(ctx, options) {
 
     /** The mode changed: the cluster keeps what it had, or shows nothing, until BMW's own display has settled. */
     function wait(from, group) {
-        const ms = base.get('switchDelay'), hide = base.get('switchHide') === true;
+        const chosen = base.get('switchDelay'), ms = chosen === AUTO ? drive === 'sport' ? INTO_BOOST_MS : OUT_OF_BOOST_MS : chosen, hide = base.get('switchHide') === true;
         const before = lag ? lag.from : from, was = lag ? lag.group : group;
         endWait();
         if (stopped || !from || !cluster.size && !output || !(ms > 0) || comfortMode() === 'same' || before === drive && !hide) return;

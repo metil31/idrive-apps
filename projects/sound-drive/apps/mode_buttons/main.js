@@ -15,9 +15,9 @@ const NAMES = { boost: ['XtraBoost', 'XtraBoost'], sport: ['Sport', 'Sport'], in
     hybrid: ['Hybrid', 'Hybrid'], hybridEco: ['Hybrid Eco Pro', 'Hybrid Eco Pro'], hybridComfort: ['Hybrid Comfort', 'Hybrid Comfort'],
     electric: ['Electric', 'Electric'], electricIndividual: ['Electric Individual', 'Electric Individual'], battery: ['Battery Control', 'Battery Control'] };
 const CHOICES = ['none', 'boost', 'individual', 'sport', 'hybrid', 'hybridEco', 'hybridComfort', 'electric', 'electricIndividual', 'battery'];
-const ROWS = { m1: ['m1First', 'm1Second', 'm1Third'], m2: ['m2First', 'm2Second', 'm2Third'], both: ['bothFirst', 'bothSecond'] };
+const ROWS = { m1: ['m1First', 'm1Second', 'm1Third'], m2: ['m2First', 'm2Second', 'm2Third'], both: ['bothFirst'] };
 const ROW_IDS = { m1First: 'MB_M1_1', m1Second: 'MB_M1_2', m1Third: 'MB_M1_3', m2First: 'MB_M2_1', m2Second: 'MB_M2_2', m2Third: 'MB_M2_3',
-    bothFirst: 'MB_BOTH_1', bothSecond: 'MB_BOTH_2' };
+    bothFirst: 'MB_BOTH_1' };
 
 /** A button's modes in turn; none when its first row leaves it to the car. */
 function listOf(settings, button) {

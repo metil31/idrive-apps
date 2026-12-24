@@ -18,7 +18,9 @@ assert.deepStrictEqual([modeOf({ actualValueModeDrivingExperience: 'PHEV_SPORT_S
 function car(lists, more = {}, boost = 'BOOST') {
     const M1 = ['PHEV_SPORT_STANDARD', boost, 'PHEV_SPORT_INDIVIDUAL'], M2 = ['PHEV_HYBRID_STANDARD', 'PHEV_HYBRID_ECO'];
     const it = { time: 0, mode: 'PHEV_HYBRID_STANDARD', boost: null, sent: [], timers: [], seen: [], refuses: [], late: false };
-    const go = mode => { it.mode = mode; it.seen.push(mode); it.cycle.heard({ actualValueModeDrivingExperience: mode }); };
+    // each kind of mode comes back as it was last used, as in the X3
+    const kind = mode => /SPORT|BOOST$/.test(mode) ? 'sport' : /ELECTRIC|BATTERY/.test(mode) ? 'electric' : 'hybrid', last = {};
+    const go = mode => { it.mode = mode; last[kind(mode)] = mode; it.seen.push(mode); it.cycle.heard({ actualValueModeDrivingExperience: mode }); };
     it.go = go;
     it.cycle = createCycle(Object.assign({
         list: button => lists[button] || [], learned: () => it.boost, learn: raw => { it.boost = raw; }, changed() {}, now: () => it.time,
@@ -36,8 +38,8 @@ function car(lists, more = {}, boost = 'BOOST') {
         }
         it.time = end;
     };
-    const press = family => async () => { go(family[(family.indexOf(it.mode) + 1) % family.length]); await it.wait(600); return it.mode; };
-    it.m1 = press(M1); it.m2 = press(M2); it.both = press(['PHEV_ELECTRIC_STANDARD', 'PHEV_ELECTRIC_INDIVIDUAL']);
+    const press = family => async () => { go(family.includes(it.mode) ? family[(family.indexOf(it.mode) + 1) % family.length] : last[kind(family[0])] || family[0]); await it.wait(600); return it.mode; };
+    it.m1 = press(M1); it.m2 = press(M2); it.both = () => /ELECTRIC/.test(it.mode) ? it.m2() : (go('PHEV_ELECTRIC_STANDARD'), it.wait(600).then(() => it.mode));
     it.begin = async () => { it.cycle.setReady(true); go(it.mode); await it.wait(SETTLE_MS + 100); it.seen.length = 0; };
     return it;
 }
@@ -66,14 +68,15 @@ function car(lists, more = {}, boost = 'BOOST') {
     assert.strictEqual(await it.m2(), 'PHEV_HYBRID_STANDARD');
     assert.strictEqual(await it.m2(), 'PHEV_HYBRID_ECO');
     assert.strictEqual(await it.both(), 'PHEV_ELECTRIC_STANDARD');
-    assert.strictEqual(await it.m1(), 'BOOST');
+    assert.strictEqual(await it.both(), 'PHEV_HYBRID_ECO', 'both again: back to the last hybrid mode');
+    assert.strictEqual(await it.m1(), 'PHEV_SPORT_INDIVIDUAL', 'the last Sport mode, one of the list');
     // both together go to Electric whatever M2's list says; with a list of their own they follow it
     it = car({ m1: ['boost', 'individual'], m2: ['hybrid'] });
     await it.begin();
     assert.deepStrictEqual([await it.both(), await it.m2(), it.sent], ['PHEV_ELECTRIC_STANDARD', 'PHEV_HYBRID_STANDARD', []]);
-    it = car({ both: ['battery', 'electric'] });
+    it = car({ both: ['battery'] });
     await it.begin();
-    assert.deepStrictEqual([await it.both(), await it.both(), await it.both()], ['PHEV_BATTERYCONTROL', 'PHEV_ELECTRIC_STANDARD', 'PHEV_BATTERYCONTROL']);
+    assert.deepStrictEqual([await it.both(), await it.m2(), it.sent], ['PHEV_BATTERYCONTROL', 'PHEV_HYBRID_STANDARD', ['PHEV_BATTERYCONTROL']]);
     // Sport shows for a moment while the second button goes down: Electric wins
     it = car({ m1: ['boost', 'individual'] }); it.boost = 'BOOST'; it.late = true;
     await it.begin();
@@ -84,7 +87,7 @@ function car(lists, more = {}, boost = 'BOOST') {
     await it.begin();
     const mixed = [];
     for (const button of ['m1', 'm1', 'm1', 'm2', 'm2', 'm2', 'm1']) mixed.push(await it[button]());
-    assert.deepStrictEqual(mixed, ['PHEV_SPORT_INDIVIDUAL', 'BOOST', 'PHEV_SPORT_INDIVIDUAL', 'PHEV_ELECTRIC_STANDARD', 'PHEV_HYBRID_STANDARD', 'PHEV_ELECTRIC_STANDARD', 'PHEV_SPORT_INDIVIDUAL']);
+    assert.deepStrictEqual(mixed, ['PHEV_SPORT_INDIVIDUAL', 'BOOST', 'PHEV_SPORT_INDIVIDUAL', 'PHEV_HYBRID_STANDARD', 'PHEV_ELECTRIC_STANDARD', 'PHEV_HYBRID_STANDARD', 'PHEV_SPORT_INDIVIDUAL']);
     // the car does not go to XtraBoost: a few tries, then it is left alone; the next press goes on from there
     it = car({ m1: ['boost', 'individual'] }); it.boost = 'BOOST'; it.refuses = ['BOOST'];
     await it.begin();

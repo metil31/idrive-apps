@@ -157,6 +157,18 @@ async function main() {
     assert.deepStrictEqual([car.made.live.boost(), car.made.live.group(), car.made.live.get('hudX')], [false, 'electric', 2]);
     await wait(560);
     assert.deepStrictEqual([car.made.live.boost(), car.made.live.group(), car.made.live.get('hudX')], [true, 'boost', 1]);
+    // with the car: BMW's display takes longer to leave XtraBoost than to enter it
+    car = start({ switchDelay: -1 });
+    car.go(4); car.go(28);
+    await wait(520);
+    assert.strictEqual(car.made.live.get('clusterX'), 2);
+    await wait(130);
+    assert.strictEqual(car.made.live.get('clusterX'), 1);
+    car.go(4);
+    await wait(1000);
+    assert.strictEqual(car.made.live.get('clusterX'), 1);
+    await wait(160);
+    assert.strictEqual(car.made.live.get('clusterX'), 2);
     // no wait chosen, or one layout for all modes
     for (const more of [{ switchDelay: 0 }, { comfortMode: 'same' }]) {
         car = start(more, { cluster: 'all', output: null });

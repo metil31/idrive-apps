@@ -5,6 +5,8 @@
  *
  * The app cannot see the buttons, only the mode the car goes to: a change into a Sport mode is a press of M1, into an
  * Electric one a press of both together, into any other one a press of M2, as with the buttons on the console. When that mode is not the next one of the button's own list, the next one is asked for.
+ * Coming from another kind of mode, the car goes back to the last one used of that kind (seen in the car, 2026-12-23):
+ * one that is in the list is kept as it is.
  * An X3 30e calls XtraBoost PHEV_SPORT_PLUS (seen in the car, as in drive-profile.js). A car that goes to BOOST from
  * Sport with its button is believed instead, and from then on only the name it used is XtraBoost.
  */
@@ -65,7 +67,7 @@ function createCycle(deps) {
         current = landed;
         if (!list.length) return;
         const at = list.indexOf(from);
-        if (at < 0 && landed === BOOST) return;             // straight into XtraBoost: the driver means it
+        if (at < 0 && (landed === BOOST || list.includes(landed))) return;
         const next = list[(at + 1) % list.length];
         if (next === landed) return;
         current = next;

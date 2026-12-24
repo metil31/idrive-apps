@@ -2,7 +2,7 @@
   "id": "speed_limit",
   "title": "Speed Limit Romania",
   "description": "Offline speed limits, priority and no-overtaking signs from OpenStreetMap and Mapillary.",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "requires": {"waze-eta-reader": "0.3.4"},
   "language": "en",
   "vendor": "custom",
@@ -45,7 +45,7 @@
         ["dropdown", "APP_LANGUAGE", "Language", ["English", "Romana"]],
         ["dropdown","DM_EDIT","Settings for",["XtraBoost","Comfort / other modes"]],
         ["dropdown","DM_COMFORT","In Comfort",["Same as XtraBoost","Own layout","Hidden"]],
-        ["dropdown","DM_DELAY","After a change of mode, the cluster waits",["Not at all","0.5 s","1 s","1.5 s","2 s","3 s"]],
+        ["dropdown","DM_DELAY","After a change of mode, the cluster waits",["With the car","Not at all","0.5 s","1 s","1.5 s","2 s","3 s"]],
         ["dropdown","DM_UNTIL","Until then",["Stay in place","Disappear"]],
         ["text","DM_STATUS","Driving mode"],
         [
@@ -632,7 +632,7 @@
     },
     {"key":"comfortMode","label":"comfortMode","type":"string","default":"same","hidden":true},
     {"key":"comfortSetup","label":"comfortSetup","type":"string","default":"{}","hidden":true},
-    {"key":"switchDelay","label":"switchDelay","type":"int","default":1000,"hidden":true},
+    {"key":"switchDelay","label":"switchDelay","type":"int","default":-1,"hidden":true},
     {"key":"switchHide","label":"switchHide","type":"bool","default":false,"hidden":true},
     {"key":"driveProfileEdit","label":"driveProfileEdit","type":"string","default":"","hidden":true}
   ],
@@ -640,7 +640,7 @@
     "menuRomanian": {
       "DM_EDIT": ["Setari pentru",["XtraBoost","Comfort / restul modurilor"]],
       "DM_COMFORT": ["In Comfort",["Ca in XtraBoost","Aranjare proprie","Ascuns"]],
-      "DM_DELAY": ["La schimbarea modului, bordul asteapta",["Deloc","0,5 s","1 s","1,5 s","2 s","3 s"]],
+      "DM_DELAY": ["La schimbarea modului, bordul asteapta",["Odata cu bordul","Deloc","0,5 s","1 s","1,5 s","2 s","3 s"]],
       "DM_UNTIL": ["Pana atunci",["Raman pe loc","Dispar"]],
       "DM_STATUS": ["Mod de condus"],
       "SL_WAZE": ["Limita de viteza Waze", ["Dezactivat", "Cand limita offline e incerta", "Prefera Waze"]],

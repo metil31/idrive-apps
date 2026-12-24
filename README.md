@@ -14,13 +14,13 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 
 | App | Current version | Function |
 | --- | --- | --- |
-| **Metil's HUD Apps** | 0.5.3 | Turn signals, native CarPlay ETA, now-playing information, and the NAV and MAP keys opening CarPlay |
-| **Waze ETA iOS** | 0.5.2 | Waze ETA, turns with an arrow that bends as you get closer, roundabout exit number, lane guidance and forks |
-| **Speed Limit Romania** | 1.7.1 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
-| **Cluster Logo** | 0.8.2 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, a light sweep, a glow and streaks in XtraBoost, and optional Christmas hat, snow and lights |
-| **Drive Temps** | 0.2.1 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
+| **Metil's HUD Apps** | 0.5.4 | Turn signals, native CarPlay ETA, now-playing information, and the NAV and MAP keys opening CarPlay |
+| **Waze ETA iOS** | 0.5.3 | Waze ETA, turns with an arrow that bends as you get closer, roundabout exit number, lane guidance and forks |
+| **Speed Limit Romania** | 1.7.2 | Current and next speed limits, no overtaking, cameras and priority signs, with Waze preferred when confirmed |
+| **Cluster Logo** | 0.8.3 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, a light sweep, a glow and streaks in XtraBoost, and optional Christmas hat, snow and lights |
+| **Drive Temps** | 0.2.2 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
-| **M1 M2 Buttons** | 0.1.2 | Plug-in hybrids: which driving modes the SPORT (M1) and HYBRID (M2) buttons go through, for example only XtraBoost and Sport Individual |
+| **M1 M2 Buttons** | 0.1.3 | Plug-in hybrids: which driving modes the SPORT (M1) and HYBRID (M2) buttons go through, for example only XtraBoost and Sport Individual |
 | **Nav Data Test** | 0.2.0 | Temporary: shows whether the phone's navigation app sends turns to the car. Reads only |
 | **Waze CarPlay Reader** | 0.3.4 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
 
@@ -30,7 +30,7 @@ Cluster Logo, Drive Temps, Metil's HUD Apps, Speed Limit Romania and Waze ETA iO
 
 - **Settings for** chooses the layout the menu edits. While the menu is open, the HUD and cluster show that layout, so you can place items for Comfort while XtraBoost is on.
 - **In Comfort** is **Same as XtraBoost**, **Own layout** or **Hidden**. Moving or resizing anything while Comfort is selected gives Comfort its own layout, starting from XtraBoost's.
-- **After a change of mode, the cluster waits** 0 to 3 seconds (1 to start with) before its items move to the other layout, so BMW's own display can finish its change first. **Until then** they stay in place or disappear. Items on the HUD move at once.
+- **After a change of mode, the cluster waits** before its items move to the other layout, so that they move with BMW's own display. **With the car** (to start with) is 0.6 s into XtraBoost and 1.1 s out of it, as filmed in an X3 30e; or a fixed 0 to 3 seconds. **Until then** they stay in place or disappear. Items on the HUD move at once.
 - **Driving mode** shows the layout in use and the value the car reports for the mode.
 
 Settings saved before driving-mode layouts existed became the XtraBoost layout, and Comfort starts as Same as XtraBoost.
@@ -104,8 +104,9 @@ With **Hide**, readings leave once warm. A reading comes back in red, with a sho
 ## M1 M2 Buttons
 
 Off until **I choose the buttons' modes** is ticked. M1 then goes between XtraBoost and Sport Individual; M2 stays as
-the car does it until a list is chosen. Up to three modes for each button. Both pressed together go to Electric; that
-combination can have a list of its own, and is left alone until it has one.
+the car does it until a list is chosen. Up to three modes for each button. Both pressed together go to Electric, and
+back again; another mode can be chosen for that. Coming from another kind of mode, the car goes back to the last one
+used of that kind, and the app keeps it when it is in the list.
 
 The app cannot see the buttons, only the mode the car goes to. When a press lands on a mode that is not next in the
 list, it asks the car for the right one, as the car's own switch does, so the skipped mode can show for a moment. A
