@@ -2,7 +2,7 @@
   "id": "mode_buttons",
   "title": "M1 M2 Buttons",
   "description": "Plug-in hybrids: choose which driving modes the SPORT and HYBRID buttons go through, for example only XtraBoost and Sport Individual. It asks the car for the mode, as its own switch does, right after you press. Off until you switch it on.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "language": "en",
   "license": "MIT",
   "vendor": "custom",
@@ -171,6 +171,45 @@
           ]
         ],
         [
+          "text",
+          "MB_BOTH",
+          "M1 + M2 together (ELECTRIC)"
+        ],
+        [
+          "dropdown",
+          "MB_BOTH_1",
+          "M1 + M2: first press",
+          [
+            "As the car does",
+            "XtraBoost",
+            "Sport Individual",
+            "Sport",
+            "Hybrid",
+            "Hybrid Eco Pro",
+            "Hybrid Comfort",
+            "Electric",
+            "Electric Individual",
+            "Battery Control"
+          ]
+        ],
+        [
+          "dropdown",
+          "MB_BOTH_2",
+          "M1 + M2: then",
+          [
+            "Nothing",
+            "XtraBoost",
+            "Sport Individual",
+            "Sport",
+            "Hybrid",
+            "Hybrid Eco Pro",
+            "Hybrid Comfort",
+            "Electric",
+            "Electric Individual",
+            "Battery Control"
+          ]
+        ],
+        [
           "button",
           "MB_FORGET",
           "Learn XtraBoost again"
@@ -241,6 +280,20 @@
     {
       "key": "m2Third",
       "label": "m2Third",
+      "type": "string",
+      "default": "none",
+      "hidden": true
+    },
+    {
+      "key": "bothFirst",
+      "label": "bothFirst",
+      "type": "string",
+      "default": "none",
+      "hidden": true
+    },
+    {
+      "key": "bothSecond",
+      "label": "bothSecond",
       "type": "string",
       "default": "none",
       "hidden": true
@@ -385,6 +438,39 @@
       ],
       "MB_FORGET": [
         "Invata din nou XtraBoost"
+      ],
+      "MB_BOTH": [
+        "M1 + M2 impreuna (ELECTRIC)"
+      ],
+      "MB_BOTH_1": [
+        "M1 + M2: prima apasare",
+        [
+          "Ca de la BMW",
+          "XtraBoost",
+          "Sport Individual",
+          "Sport",
+          "Hybrid",
+          "Hybrid Eco Pro",
+          "Hybrid Comfort",
+          "Electric",
+          "Electric Individual",
+          "Battery Control"
+        ]
+      ],
+      "MB_BOTH_2": [
+        "M1 + M2: apoi",
+        [
+          "Nimic",
+          "XtraBoost",
+          "Sport Individual",
+          "Sport",
+          "Hybrid",
+          "Hybrid Eco Pro",
+          "Hybrid Comfort",
+          "Electric",
+          "Electric Individual",
+          "Battery Control"
+        ]
       ]
     }
   }

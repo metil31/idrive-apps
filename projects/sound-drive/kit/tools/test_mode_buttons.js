@@ -16,7 +16,7 @@ assert.deepStrictEqual([modeOf({ actualValueModeDrivingExperience: 'PHEV_SPORT_S
 
 /** A car with BMW's own order on each button, that takes the requests it knows. */
 function car(lists, more = {}, boost = 'BOOST') {
-    const M1 = ['PHEV_SPORT_STANDARD', boost, 'PHEV_SPORT_INDIVIDUAL'], M2 = ['PHEV_HYBRID_STANDARD', 'PHEV_ELECTRIC_STANDARD', 'PHEV_BATTERYCONTROL'];
+    const M1 = ['PHEV_SPORT_STANDARD', boost, 'PHEV_SPORT_INDIVIDUAL'], M2 = ['PHEV_HYBRID_STANDARD', 'PHEV_HYBRID_ECO'];
     const it = { time: 0, mode: 'PHEV_HYBRID_STANDARD', boost: null, sent: [], timers: [], seen: [], refuses: [], late: false };
     const go = mode => { it.mode = mode; it.seen.push(mode); it.cycle.heard({ actualValueModeDrivingExperience: mode }); };
     it.go = go;
@@ -37,7 +37,7 @@ function car(lists, more = {}, boost = 'BOOST') {
         it.time = end;
     };
     const press = family => async () => { go(family[(family.indexOf(it.mode) + 1) % family.length]); await it.wait(600); return it.mode; };
-    it.m1 = press(M1); it.m2 = press(M2);
+    it.m1 = press(M1); it.m2 = press(M2); it.both = press(['PHEV_ELECTRIC_STANDARD', 'PHEV_ELECTRIC_INDIVIDUAL']);
     it.begin = async () => { it.cycle.setReady(true); go(it.mode); await it.wait(SETTLE_MS + 100); it.seen.length = 0; };
     return it;
 }
@@ -64,8 +64,21 @@ function car(lists, more = {}, boost = 'BOOST') {
     assert.deepStrictEqual(it.sent, ['BOOST', 'BOOST'], 'only where BMW would stop at Sport');
     // M2 is the car's own; back on M1 the first one again
     assert.strictEqual(await it.m2(), 'PHEV_HYBRID_STANDARD');
-    assert.strictEqual(await it.m2(), 'PHEV_ELECTRIC_STANDARD');
+    assert.strictEqual(await it.m2(), 'PHEV_HYBRID_ECO');
+    assert.strictEqual(await it.both(), 'PHEV_ELECTRIC_STANDARD');
     assert.strictEqual(await it.m1(), 'BOOST');
+    // both together go to Electric whatever M2's list says; with a list of their own they follow it
+    it = car({ m1: ['boost', 'individual'], m2: ['hybrid'] });
+    await it.begin();
+    assert.deepStrictEqual([await it.both(), await it.m2(), it.sent], ['PHEV_ELECTRIC_STANDARD', 'PHEV_HYBRID_STANDARD', []]);
+    it = car({ both: ['battery', 'electric'] });
+    await it.begin();
+    assert.deepStrictEqual([await it.both(), await it.both(), await it.both()], ['PHEV_BATTERYCONTROL', 'PHEV_ELECTRIC_STANDARD', 'PHEV_BATTERYCONTROL']);
+    // Sport shows for a moment while the second button goes down: Electric wins
+    it = car({ m1: ['boost', 'individual'] }); it.boost = 'BOOST'; it.late = true;
+    await it.begin();
+    it.go('PHEV_SPORT_STANDARD'); it.go('PHEV_ELECTRIC_STANDARD'); await it.wait(5000);
+    assert.deepStrictEqual([it.mode, it.cycle.waiting(), it.timers.length], ['PHEV_ELECTRIC_STANDARD', null, 0]);
     // the other way round, and an own list for M2 without Battery Control
     it = car({ m1: ['individual', 'boost'], m2: ['electric', 'hybrid'] }); it.boost = 'BOOST';
     await it.begin();

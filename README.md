@@ -20,7 +20,7 @@ The menus default to English. Select **Language → Romana** for Romanian withou
 | **Cluster Logo** | 0.8.2 | 73 adjustable BMW M-style badges, including custom M40e, Mișu and MHT Smecheroasa, with three silver tones, Shadowline, a light sweep, a glow and streaks in XtraBoost, and optional Christmas hat, snow and lights |
 | **Drive Temps** | 0.2.1 | Temperatures while cold and again in red when too hot, plus a cold-engine icon on the cluster |
 | **Seat Comfort** | 0.1.2 | Automatic front-seat heating at a cold start |
-| **M1 M2 Buttons** | 0.1.1 | Plug-in hybrids: which driving modes the SPORT (M1) and HYBRID (M2) buttons go through, for example only XtraBoost and Sport Individual |
+| **M1 M2 Buttons** | 0.1.2 | Plug-in hybrids: which driving modes the SPORT (M1) and HYBRID (M2) buttons go through, for example only XtraBoost and Sport Individual |
 | **Nav Data Test** | 0.2.0 | Temporary: shows whether the phone's navigation app sends turns to the car. Reads only |
 | **Waze CarPlay Reader** | 0.3.4 | Shared capture tool for Waze ETA iOS and the optional Speed Limit Romania source |
 
@@ -104,7 +104,8 @@ With **Hide**, readings leave once warm. A reading comes back in red, with a sho
 ## M1 M2 Buttons
 
 Off until **I choose the buttons' modes** is ticked. M1 then goes between XtraBoost and Sport Individual; M2 stays as
-the car does it until a list is chosen. Up to three modes for each button.
+the car does it until a list is chosen. Up to three modes for each button. Both pressed together go to Electric; that
+combination can have a list of its own, and is left alone until it has one.
 
 The app cannot see the buttons, only the mode the car goes to. When a press lands on a mode that is not next in the
 list, it asks the car for the right one, as the car's own switch does, so the skipped mode can show for a moment. A
